@@ -383,6 +383,18 @@ de Kamsar, interventions (équipement entretenu, travail effectué, pièce rempl
 libres et consignes pour le poste suivant. Envoi sur WhatsApp, copie du texte, PDF avec signature et visa.
 Recherche par mot et filtre par poste. Les rapports restent sur le téléphone (hors connexion).
 
+# Analyse vibratoire (roulements, engrenages, réducteur)
+
+- **Lien web** : https://baldeousmane22-collab.github.io/simulation-/analyse-vibratoire/
+- **APK Android** : https://github.com/baldeousmane22-collab/simulation-/releases/download/analyse-vibratoire/Analyse-vibratoire.apk
+- Dossier séparé : `analyse-vibratoire/` (appli seule, sans lien avec les autres) ; projet Android dans `analyse-vibratoire/apk/`.
+
+Mesure avec l'accéléromètre (balourd, désalignement, jeu ; vitesse efficace et zones ISO 10816-3) et le micro
+(spectre et spectre d'enveloppe pour les roulements et l'engrènement). Calcul des fréquences caractéristiques
+(arbres, GMF des étages, BPFO / BPFI / BSF / FTF), repères sur les spectres, diagnostic automatique avec causes et
+actions, diagnostic par symptômes, signal d'essai pour la formation (10 défauts), historique, tendance, PDF, WhatsApp
+et sauvegarde. L'APK lit l'accéléromètre plus vite que le navigateur. Outil de dépistage : un téléphone ne remplace pas un analyseur.
+
 # Métrologie atelier (pied à coulisse et micromètre)
 
 - **Lien web** : https://baldeousmane22-collab.github.io/simulation-/metrologie/

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Analyse vibratoire</string>
+    <string name="title_activity_main">Analyse vibratoire</string>
+    <string name="package_name">fr.formation.analysevibratoire</string>
+    <string name="custom_url_scheme">fr.formation.analysevibratoire</string>
+</resources>

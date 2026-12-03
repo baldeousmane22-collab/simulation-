@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#151b21">
+<title>Analyse vibratoire</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23151b21'/%3E%3Cpath d='M6 34h9l5-16 7 30 7-38 7 34 5-14 4 4h8' fill='none' stroke='%23d9a441' stroke-width='4.5' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+/* Analyseur de poche : fond graphite, panneaux acier, accent ambre (repères), alertes rouge brique. */
+:root{
+  --bg:#11161b; --panel:#1a2128; --panel-2:#222b34; --line:#2f3a45; --ink:#e4e9ee; --muted:#93a1ae;
+  --accent:#d9a441; --accent-ink:#1b1406; --rot:#d9a441; --roul:#e07a5f; --eng:#6aa7d8;
+  --ok:#5fae7c; --okbg:#173325; --b:#b9c46a; --bbg:#2c3217; --warn:#e0a23a; --warnbg:#3a2d12; --bad:#e06654; --badbg:#3d1c17;
+  --r:12px; --font:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.45;-webkit-text-size-adjust:100%}
+body{padding-bottom:calc(74px + env(safe-area-inset-bottom))}
+header.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top));background:#151b21;border-bottom:1px solid var(--line)}
+header.top h1{margin:0;font-size:19px;letter-spacing:.2px}
+header.top p{margin:0;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw}
+.state{font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--panel-2);color:var(--muted);white-space:nowrap}
+.state.on{background:var(--okbg);color:var(--ok)}
+main{max-width:860px;margin:0 auto;padding:12px}
+.view{display:none}.view.on{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 8px;font-size:17px}
+.card h3{margin:14px 0 6px;font-size:15px;color:var(--accent)}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+.card-h h2{margin:0}
+.hint{color:var(--muted);font-size:14px;margin:8px 0 0}
+.warnbox{background:var(--warnbg);border:1px solid #5a4519;color:#f0cf8f;border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px}
+.btn{appearance:none;border:1px solid var(--line);background:var(--panel-2);color:var(--ink);font:inherit;font-weight:650;border-radius:10px;min-height:46px;padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{border-color:#6b2a22;color:#ffb3a8}
+.btn.small{min-height:38px;padding:0 12px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.big{min-height:54px;font-size:17px;flex:1}
+.row-btn{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.row-btn>.btn{flex:1 1 140px}
+.seg{display:flex;background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{flex:1;appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;font-weight:650;font-size:14px;border-radius:9px;min-height:44px;padding:0 6px;cursor:pointer}
+.seg button.on{background:var(--accent);color:var(--accent-ink)}
+label.f{display:block;font-size:14px;color:var(--muted);margin-top:10px}
+label.f>span{display:block;margin-bottom:4px}
+input,select,textarea{font:inherit;color:var(--ink);background:#10151a;border:1px solid var(--line);border-radius:9px;min-height:44px;padding:8px 10px;width:100%}
+textarea{min-height:70px;resize:vertical}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--accent)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px}
+.kpi small{display:block;color:var(--muted);font-size:12px;line-height:1.2}
+.kpi b{display:block;font-size:22px;font-variant-numeric:tabular-nums;margin-top:2px;white-space:nowrap}
+.kpi i{font-style:normal;font-size:12px;color:var(--muted)}
+.zone{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;margin-top:3px}
+.zA{background:var(--okbg);color:var(--ok)}.zB{background:var(--bbg);color:var(--b)}.zC{background:var(--warnbg);color:var(--warn)}.zD{background:var(--badbg);color:var(--bad)}
+.chart{position:relative}
+canvas.plot{display:block;width:100%;height:230px;background:#0c1014;border-radius:9px;touch-action:pan-y;cursor:crosshair}
+canvas.wave{display:block;width:100%;height:120px;background:#0c1014;border-radius:9px}
+.chart-bar{display:flex;align-items:center;gap:6px;margin-top:6px}
+.chart-bar .read{flex:1;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums;min-height:18px}
+.chart-bar .btn{min-width:44px;padding:0 10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{appearance:none;font:inherit;font-size:13px;font-weight:650;border-radius:999px;min-height:36px;padding:0 12px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer}
+.chip.on.rot{border-color:var(--rot);color:var(--rot)}.chip.on.roul{border-color:var(--roul);color:var(--roul)}.chip.on.eng{border-color:var(--eng);color:var(--eng)}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:13px}
+td.n{text-align:right;white-space:nowrap}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.item{border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:8px;background:var(--panel-2)}
+.item-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.item-h b{font-size:15px}
+.def{border-left:4px solid var(--warn);background:var(--panel-2);border-radius:8px;padding:10px 12px;margin-top:10px}
+.def.c-é{border-left-color:var(--bad)}.def.c-f{border-left-color:var(--muted)}
+.def h4{margin:0;font-size:16px}
+.def .org{color:var(--muted);font-size:13px;margin:2px 0 6px}
+.def ul{margin:4px 0 0;padding-left:18px;font-size:14px}
+.def .lbl{font-size:12px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.4px;margin-top:8px}
+.conf{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.conf-é{background:var(--badbg);color:var(--bad)}.conf-m{background:var(--warnbg);color:var(--warn)}.conf-f{background:var(--panel);color:var(--muted)}
+.sym input{flex:none;margin-top:2px}
+.sym{display:flex;gap:10px;align-items:flex-start;padding:9px 2px;border-bottom:1px solid var(--line);font-size:15px;cursor:pointer}
+.sym:last-child{border-bottom:0}
+.bar{height:8px;background:#10151a;border-radius:4px;overflow:hidden;margin-top:6px}
+.bar>span{display:block;height:100%;background:var(--accent)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;background:#151b21;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;appearance:none;border:0;background:transparent;color:var(--muted);font:inherit;font-size:11.5px;font-weight:650;padding:7px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;min-height:60px}
+nav.tabs button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav.tabs button.on{color:var(--accent)}
+.toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#e4e9ee;color:#11161b;padding:10px 16px;border-radius:10px;font-weight:600;z-index:50;max-width:90vw;text-align:center;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.modal .sheet{background:var(--panel);border:1px solid var(--line);border-radius:16px 16px 0 0;width:100%;max-width:620px;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+.pz{position:relative;overflow:hidden;background:#0c1014;border-radius:10px;height:330px;touch-action:none}
+.pz>svg{position:absolute;left:0;top:0;width:100%;height:100%;transform-origin:0 0}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+details{border:1px solid var(--line);border-radius:10px;padding:0 12px;margin-top:8px;background:var(--panel-2)}
+details>summary{cursor:pointer;font-weight:650;padding:12px 0;list-style-position:outside}
+details[open]>summary{border-bottom:1px solid var(--line);margin-bottom:8px}
+details p,details li{font-size:14.5px}
+.empty{color:var(--muted);text-align:center;padding:24px 8px}
+canvas.trend{display:block;width:100%;height:200px;background:#0c1014;border-radius:9px}
+@media (max-width:420px){.kpis{grid-template-columns:repeat(2,1fr)}.kpi b{font-size:20px}.grid4{grid-template-columns:repeat(2,1fr)}}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1>Analyse vibratoire</h1><p id="hdr-machine">Roulements · engrenages · réducteur</p></div>
+  <span id="hdr-state" class="state">Arrêt</span>
+</header>
+
+<main>
+<!-- ===================== MESURE ===================== -->
+<section id="v-mesure" class="view on" aria-label="Mesure">
+  <div class="card">
+    <div class="seg" id="src-seg" role="group" aria-label="Capteur">
+      <button type="button" data-src="acc" class="on">Accéléromètre</button>
+      <button type="button" data-src="mic">Micro</button>
+      <button type="button" data-src="test">Signal d'essai</button>
+    </div>
+    <div id="acc-opts" class="grid2" style="margin-top:8px">
+      <label class="f"><span>Axe du téléphone</span>
+        <select id="acc-axe"><option value="auto">Automatique (axe le plus fort)</option><option value="x">X (largeur)</option><option value="y">Y (longueur)</option><option value="z">Z (perpendiculaire à l'écran)</option></select></label>
+      <label class="f"><span>Durée d'analyse</span>
+        <select id="acc-duree"><option value="2">2 s (rapide)</option><option value="4" selected>4 s</option><option value="8">8 s (plus précis)</option></select></label>
+    </div>
+    <div id="test-opts" hidden>
+      <label class="f"><span>Défaut simulé (formation)</span><select id="test-def"></select></label>
+    </div>
+    <p class="hint" id="src-hint"></p>
+    <div class="row-btn">
+      <button type="button" id="btn-start" class="btn primary big">▶ Démarrer la mesure</button>
+      <button type="button" id="btn-hold" class="btn big" disabled>❚❚ Figer</button>
+    </div>
+  </div>
+
+  <div class="kpis" id="kpis">
+    <div class="kpi"><small>Vitesse eff. (ISO 10816)</small><b id="k-v">—</b><span id="k-zone"></span></div>
+    <div class="kpi"><small id="k-a-l">Accélération eff.</small><b id="k-a">—</b></div>
+    <div class="kpi"><small>Rotation (arbre d'entrée)</small><b id="k-f">—</b><i id="k-f2"></i></div>
+    <div class="kpi"><small>Facteur de crête</small><b id="k-c">—</b><i>chocs si &gt; 5</i></div>
+    <div class="kpi"><small>Kurtosis</small><b id="k-k">—</b><i>3 = sain, &gt; 4 = chocs</i></div>
+    <div class="kpi"><small>Pic dominant</small><b id="k-p">—</b><i id="k-p2"></i></div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h2>Spectre</h2><select id="spec-unit" style="width:auto;min-height:38px"></select></div>
+    <div class="chart"><canvas id="cv-spec" class="plot" aria-label="Spectre de fréquence"></canvas></div>
+    <div class="chart-bar"><span class="read" id="spec-read">Touchez le graphique pour lire une valeur. Pincez pour zoomer.</span>
+      <button type="button" class="btn small" data-z="spec" data-k="out" aria-label="Dézoomer">−</button><button type="button" class="btn small" data-z="spec" data-k="in" aria-label="Zoomer">+</button><button type="button" class="btn small" data-z="spec" data-k="all">Tout</button></div>
+    <div class="chips" id="chips-spec"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-h"><h2>Spectre d'enveloppe <small style="color:var(--muted);font-weight:500">(roulements, chocs)</small></h2>
+      <select id="env-band" style="width:auto;min-height:38px">
+        <option value="500-2000">Bande 500 – 2 000 Hz</option>
+        <option value="1000-4000" selected>Bande 1 000 – 4 000 Hz</option>
+        <option value="2000-8000">Bande 2 000 – 8 000 Hz</option>
+        <option value="5000-15000">Bande 5 000 – 15 000 Hz</option>
+      </select></div>
+    <div class="chart"><canvas id="cv-env" class="plot" aria-label="Spectre d'enveloppe"></canvas></div>
+    <div class="chart-bar"><span class="read" id="env-read"></span>
+      <button type="button" class="btn small" data-z="env" data-k="out" aria-label="Dézoomer">−</button><button type="button" class="btn small" data-z="env" data-k="in" aria-label="Zoomer">+</button><button type="button" class="btn small" data-z="env" data-k="all">Tout</button></div>
+    <div class="chips" id="chips-env"></div>
+  </div>
+
+  <div class="card">
+    <h2>Forme d'onde</h2>
+    <canvas id="cv-wave" class="wave" aria-label="Forme d'onde"></canvas>
+  </div>
+
+  <div class="row-btn" style="margin-bottom:12px">
+    <button type="button" id="btn-diag" class="btn primary" disabled>Diagnostic de cette mesure</button>
+    <button type="button" id="btn-save" class="btn" disabled>Enregistrer la mesure</button>
+  </div>
+</section>
+
+<!-- ===================== FRÉQUENCES ===================== -->
+<section id="v-freq" class="view" aria-label="Machine et fréquences"></section>
+
+<!-- ===================== DIAGNOSTIC ===================== -->
+<section id="v-diag" class="view" aria-label="Diagnostic"></section>
+
+<!-- ===================== HISTORIQUE ===================== -->
+<section id="v-hist" class="view" aria-label="Historique"></section>
+
+<!-- ===================== GUIDE ===================== -->
+<section id="v-guide" class="view" aria-label="Guide">
+  <div class="card">
+    <h2>Où placer le capteur</h2>
+    <p class="hint" style="margin-top:0">Pincez pour zoomer, glissez pour déplacer, double appui pour revenir.</p>
+    <div class="pz" id="pz-schema">
+      <svg viewBox="0 0 900 420" xmlns="http://www.w3.org/2000/svg" font-family="system-ui,Arial" aria-label="Schéma moteur et réducteur avec points de mesure">
+        <defs>
+          <linearGradient id="gm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d7882"/><stop offset=".5" stop-color="#4a545e"/><stop offset="1" stop-color="#2f363d"/></linearGradient>
+          <linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7d868e"/><stop offset=".55" stop-color="#58616a"/><stop offset="1" stop-color="#3a4148"/></linearGradient>
+          <linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9c0c6"/><stop offset=".5" stop-color="#8a929a"/><stop offset="1" stop-color="#5d646b"/></linearGradient>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d9a441"/></marker>
+        </defs>
+        <rect x="20" y="330" width="860" height="22" fill="#3a3f44"/>
+        <!-- moteur -->
+        <rect x="60" y="150" width="230" height="150" rx="14" fill="url(#gm)" stroke="#20262b" stroke-width="2"/>
+        <g stroke="#2a3036" stroke-width="3">
+          <line x1="85" y1="160" x2="85" y2="290"/><line x1="110" y1="160" x2="110" y2="290"/><line x1="135" y1="160" x2="135" y2="290"/><line x1="160" y1="160" x2="160" y2="290"/><line x1="185" y1="160" x2="185" y2="290"/><line x1="210" y1="160" x2="210" y2="290"/><line x1="235" y1="160" x2="235" y2="290"/><line x1="260" y1="160" x2="260" y2="290"/></g>
+        <rect x="40" y="165" width="26" height="120" rx="6" fill="#3c444c"/>
+        <rect x="140" y="120" width="70" height="34" rx="4" fill="#4a535c" stroke="#20262b"/>
+        <rect x="80" y="300" width="40" height="30" fill="#2c3238"/><rect x="230" y="300" width="40" height="30" fill="#2c3238"/>
+        <text x="175" y="240" text-anchor="middle" fill="#e4e9ee" font-size="20" font-weight="700">MOTEUR</text>
+        <!-- arbre + accouplement -->
+        <rect x="290" y="215" width="70" height="20" fill="url(#ga)"/>
+        <rect x="330" y="190" width="46" height="70" rx="6" fill="#6a5a3a" stroke="#2a2418"/>
+        <text x="353" y="180" text-anchor="middle" fill="#93a1ae" font-size="13">accouplement</text>
+        <rect x="376" y="215" width="40" height="20" fill="url(#ga)"/>
+        <!-- réducteur -->
+        <rect x="410" y="110" width="330" height="220" rx="10" fill="url(#gr)" stroke="#20262b" stroke-width="2"/>
+        <rect x="560" y="96" width="60" height="16" rx="3" fill="#4a535c"/>
+        <circle cx="470" cy="225" r="16" fill="#3a4148" stroke="#20262b"/><circle cx="560" cy="200" r="16" fill="#3a4148" stroke="#20262b"/><circle cx="640" cy="235" r="16" fill="#3a4148" stroke="#20262b"/><circle cx="700" cy="215" r="18" fill="#3a4148" stroke="#20262b"/>
+        <text x="575" y="300" text-anchor="middle" fill="#e4e9ee" font-size="20" font-weight="700">RÉDUCTEUR</text>
+        <rect x="740" y="205" width="90" height="26" fill="url(#ga)"/>
+        <text x="790" y="195" text-anchor="middle" fill="#93a1ae" font-size="13">vers machine</text>
+        <!-- points -->
+        <g font-size="15" font-weight="700" text-anchor="middle">
+          <circle cx="75" cy="135" r="15" fill="#d9a441"/><text x="75" y="140" fill="#1b1406">P1</text>
+          <circle cx="275" cy="135" r="15" fill="#d9a441"/><text x="275" y="140" fill="#1b1406">P2</text>
+          <circle cx="440" cy="92" r="15" fill="#d9a441"/><text x="440" y="97" fill="#1b1406">P3</text>
+          <circle cx="560" cy="160" r="15" fill="#d9a441"/><text x="560" y="165" fill="#1b1406">P4</text>
+          <circle cx="715" cy="92" r="15" fill="#d9a441"/><text x="715" y="97" fill="#1b1406">P5</text>
+          <circle cx="815" cy="255" r="15" fill="#d9a441"/><text x="815" y="260" fill="#1b1406">P6</text>
+        </g>
+        <!-- directions -->
+        <g stroke="#d9a441" stroke-width="3" marker-end="url(#ar)">
+          <line x1="70" y1="390" x2="130" y2="390"/><line x1="230" y1="410" x2="230" y2="365"/><line x1="320" y1="390" x2="380" y2="390"/></g>
+        <g fill="#e4e9ee" font-size="14"><text x="136" y="395">H horizontal</text><text x="240" y="380">V vertical</text><text x="386" y="395">A axial (sens de l'arbre)</text></g>
+      </svg>
+    </div>
+    <table style="margin-top:10px">
+      <tr><th>Point</th><th>Emplacement</th></tr>
+      <tr><td>P1</td><td>Palier moteur côté opposé (ventilateur)</td></tr>
+      <tr><td>P2</td><td>Palier moteur côté accouplement</td></tr>
+      <tr><td>P3</td><td>Réducteur, palier d'entrée</td></tr>
+      <tr><td>P4</td><td>Réducteur, arbre intermédiaire</td></tr>
+      <tr><td>P5</td><td>Réducteur, palier de sortie</td></tr>
+      <tr><td>P6</td><td>Palier de la machine entraînée</td></tr>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Bien mesurer avec le téléphone</h2>
+    <details open><summary>Accéléromètre (balourd, désalignement, jeu)</summary>
+      <ul>
+        <li>Poser le téléphone <b>à plat et bien appuyé</b> sur le palier (carter propre, surface plane). Le tenir fermement ou le fixer avec un aimant / une sangle.</li>
+        <li>Mesurer en <b>H, V et A</b> à chaque point, toujours au même endroit (repère à la peinture).</li>
+        <li>Le téléphone mesure jusqu'à environ <b>la moitié de sa fréquence d'échantillonnage</b> (affichée sous les boutons). Dans le navigateur, c'est souvent 60 Hz → analyse jusqu'à 30 Hz. L'appli Android installée lit le capteur plus vite (souvent 200 à 500 Hz).</li>
+      </ul></details>
+    <details><summary>Micro (roulements, engrenages)</summary>
+      <ul>
+        <li>Placer le micro (bas du téléphone) <b>contre le palier</b>, ou au bout d'une tige métallique (tournevis) posée sur le palier, comme un stéthoscope.</li>
+        <li>Le micro voit les hautes fréquences : engrènement, chocs des roulements. Le <b>spectre d'enveloppe</b> fait apparaître la fréquence des chocs (BPFO, BPFI…).</li>
+        <li>Le niveau du micro n'est <b>pas calibré</b> (dB relatifs) : comparer toujours au même point, au même endroit, avec le même téléphone.</li>
+        <li>Éviter le bruit des machines voisines ; couper les alarmes du téléphone.</li>
+      </ul></details>
+    <details><summary>Limites honnêtes d'un téléphone</summary>
+      <p>Un téléphone n'est pas un collecteur de vibration professionnel (capteur piézoélectrique jusqu'à 10–20 kHz, calibré). L'appli sert au <b>dépistage</b>, à la <b>formation</b> et au <b>suivi de tendance</b>. Avant une décision importante (arrêt, remplacement coûteux), confirmer par une mesure avec un analyseur, une inspection, l'analyse d'huile ou la thermographie.</p></details>
+    <details><summary>Sécurité</summary>
+      <ul><li>Ne jamais approcher les mains ni le téléphone des pièces tournantes : mesurer sur les carters fixes uniquement.</li><li>Respecter la consignation pour toute inspection interne.</li></ul></details>
+  </div>
+
+  <div class="card">
+    <h2>Signatures des défauts</h2>
+    <div class="tw"><table>
+      <tr><th>Défaut</th><th>Ce qu'on voit</th><th>Où</th></tr>
+      <tr><td><b>Balourd</b></td><td>Pic 1× rotation dominant, peu d'harmoniques</td><td>Radial H et V</td></tr>
+      <tr><td><b>Désalignement</b></td><td>2× élevé (≥ 50 % du 1×), parfois 3×</td><td>Axial A élevé</td></tr>
+      <tr><td><b>Desserrage / jeu</b></td><td>Nombreuses harmoniques 1× à 10×, demi-harmoniques</td><td>Souvent vertical V</td></tr>
+      <tr><td><b>Bague extérieure</b></td><td>Enveloppe : BPFO et harmoniques</td><td>Palier concerné</td></tr>
+      <tr><td><b>Bague intérieure</b></td><td>Enveloppe : BPFI + bandes à ± 1× rotation</td><td>Palier concerné</td></tr>
+      <tr><td><b>Élément roulant</b></td><td>Enveloppe : 2×BSF, bandes à ± FTF</td><td>Palier concerné</td></tr>
+      <tr><td><b>Cage</b></td><td>FTF (≈ 0,4 × rotation), défaut avancé</td><td>Palier concerné</td></tr>
+      <tr><td><b>Usure dentures</b></td><td>GMF et 2×GMF élevés, bandes latérales des deux arbres</td><td>Carter réducteur</td></tr>
+      <tr><td><b>Dent cassée</b></td><td>Chocs 1 fois par tour, kurtosis élevé, enveloppe = harmoniques de la rotation</td><td>Carter réducteur</td></tr>
+      <tr><td><b>Excentricité roue</b></td><td>Bandes latérales autour de GMF espacées de la rotation de la roue</td><td>Carter réducteur</td></tr>
+    </table></div>
+  </div>
+
+  <div class="card">
+    <h2>Formules</h2>
+    <p style="font-size:14.5px;margin:0">
+      f<sub>r</sub> = N / 60 (Hz) &nbsp;·&nbsp; GMF = Z<sub>pignon</sub> × f<sub>pignon</sub><br>
+      BPFO = n/2 × f<sub>r</sub> × (1 − d/D·cos α)<br>
+      BPFI = n/2 × f<sub>r</sub> × (1 + d/D·cos α)<br>
+      BSF = D/(2d) × f<sub>r</sub> × (1 − (d/D·cos α)²)<br>
+      FTF = f<sub>r</sub>/2 × (1 − d/D·cos α)<br>
+      <span style="color:var(--muted)">n : nombre de billes/rouleaux · d : diamètre d'un élément · D : diamètre primitif · α : angle de contact</span>
+    </p>
+  </div>
+
+  <div class="card" id="iso-card"></div>
+</section>
+</main>
+
+<nav class="tabs" aria-label="Sections">
+  <button type="button" data-v="mesure" class="on"><svg viewBox="0 0 24 24"><path d="M2 13h3l2-6 3 12 3-15 3 12 2-5 1 2h3"/></svg>Mesure</button>
+  <button type="button" data-v="freq"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Machine</button>
+  <button type="button" data-v="diag"><svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>Diagnostic</button>
+  <button type="button" data-v="hist"><svg viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Historique</button>
+  <button type="button" data-v="guide"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5V21h16"/></svg>Guide</button>
+</nav>
+
+<script src="vendor/jspdf.umd.min.js" defer></script>
+<script src="js/analyse.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

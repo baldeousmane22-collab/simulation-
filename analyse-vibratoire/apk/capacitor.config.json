@@ -1,0 +1,8 @@
+{
+  "appId": "fr.formation.analysevibratoire",
+  "appName": "Analyse vibratoire",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#17212b"
+  }
+}
