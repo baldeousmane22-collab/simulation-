@@ -85,6 +85,14 @@ td.n{text-align:right;white-space:nowrap}
 .conf{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
 .conf-é{background:var(--badbg);color:var(--bad)}.conf-m{background:var(--warnbg);color:var(--warn)}.conf-f{background:var(--panel);color:var(--muted)}
 .sym input{flex:none;margin-top:2px}
+.org-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.org-row:last-child{border-bottom:0}
+.org-row .dot{flex:none;width:14px;height:14px;border-radius:50%}
+.org-row .nm{flex:1;font-weight:650;font-size:15px}
+.org-row .nm small{display:block;font-weight:500;color:var(--muted);font-size:13px}
+.et{flex:none;font-size:13px;font-weight:700;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.et-bon{background:var(--okbg);color:var(--ok)}.et-surveiller{background:var(--warnbg);color:var(--warn)}.et-defaut{background:var(--badbg);color:var(--bad)}.et-nonmesure{background:var(--panel-2);color:var(--muted)}
+.verdict{border-radius:10px;padding:10px 12px;font-weight:650;margin-bottom:6px}
 .sym{display:flex;gap:10px;align-items:flex-start;padding:9px 2px;border-bottom:1px solid var(--line);font-size:15px;cursor:pointer}
 .sym:last-child{border-bottom:0}
 .bar{height:8px;background:#10151a;border-radius:4px;overflow:hidden;margin-top:6px}
@@ -121,9 +129,10 @@ canvas.trend{display:block;width:100%;height:200px;background:#0c1014;border-rad
 <section id="v-mesure" class="view on" aria-label="Mesure">
   <div class="card">
     <div class="seg" id="src-seg" role="group" aria-label="Capteur">
-      <button type="button" data-src="acc" class="on">Accéléromètre</button>
+      <button type="button" data-src="red" class="on">Réducteur</button>
+      <button type="button" data-src="acc">Accéléro</button>
       <button type="button" data-src="mic">Micro</button>
-      <button type="button" data-src="test">Signal d'essai</button>
+      <button type="button" data-src="test">Essai</button>
     </div>
     <div id="acc-opts" class="grid2" style="margin-top:8px">
       <label class="f"><span>Axe du téléphone</span>
@@ -139,6 +148,11 @@ canvas.trend{display:block;width:100%;height:200px;background:#0c1014;border-rad
       <button type="button" id="btn-start" class="btn primary big">▶ Démarrer la mesure</button>
       <button type="button" id="btn-hold" class="btn big" disabled>❚❚ Figer</button>
     </div>
+  </div>
+
+  <div class="card" id="bilan-card">
+    <h2>Bilan du réducteur</h2>
+    <div id="bilan"><p class="hint" style="margin-top:0">Posez le téléphone sur le réducteur et touchez « Démarrer ». L'appli dit ce qui est défectueux : roulements, dents usées, alignement pignon / roue, accouplement.</p></div>
   </div>
 
   <div class="kpis" id="kpis">
@@ -285,6 +299,7 @@ canvas.trend{display:block;width:100%;height:200px;background:#0c1014;border-rad
       <tr><td><b>Élément roulant</b></td><td>Enveloppe : 2×BSF, bandes à ± FTF</td><td>Palier concerné</td></tr>
       <tr><td><b>Cage</b></td><td>FTF (≈ 0,4 × rotation), défaut avancé</td><td>Palier concerné</td></tr>
       <tr><td><b>Usure dentures</b></td><td>GMF et 2×GMF élevés, bandes latérales des deux arbres</td><td>Carter réducteur</td></tr>
+      <tr><td><b>Alignement pignon / roue</b></td><td>2×GMF plus fort que GMF, peu de bandes latérales ; portée de denture sur un bord</td><td>Axial A élevé</td></tr>
       <tr><td><b>Dent cassée</b></td><td>Chocs 1 fois par tour, kurtosis élevé, enveloppe = harmoniques de la rotation</td><td>Carter réducteur</td></tr>
       <tr><td><b>Excentricité roue</b></td><td>Bandes latérales autour de GMF espacées de la rotation de la roue</td><td>Carter réducteur</td></tr>
     </table></div>

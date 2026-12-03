@@ -195,7 +195,7 @@
   }
 
   /* ---------- État de la mesure ---------- */
-  var S = { src: "acc", running: false, hold: false, last: null, lastX: null, diag: null, mk: [], show: { spec: { rot: true, eng: true, roul: false }, env: { rot: true, eng: false, roul: true } }, timer: null, wake: null };
+  var S = { src: "red", running: false, hold: false, last: null, lastX: null, diag: null, mk: [], show: { spec: { rot: true, eng: true, roul: false }, env: { rot: true, eng: false, roul: true } }, timer: null, wake: null };
   var pSpec = new Plot($("cv-spec"), $("spec-read"), { defMax: function () { return specDefMax(); } });
   var pEnv = new Plot($("cv-env"), $("env-read"), { defMax: function () { return envDefMax(); } });
   function currentF0() { return S.last && S.diag && S.diag.fMes ? S.diag.fMes : (cfg.rpm || 0) / 60; }
@@ -317,8 +317,48 @@
   }
 
   function envBand() { var p = $("env-band").value.split("-"); return [+p[0], +p[1]]; }
+  var ROT = ["balourd", "desal", "jeu"];
+  function tickRed() {
+    var bA = null, bM = null, hA = "";
+    try { bA = processAcc(); } catch (e) { bA = null; }
+    hA = ACC.fs ? "accéléromètre " + fmt(ACC.fs, 0) + " éch./s" : "accéléromètre absent";
+    try { bM = processMic(); } catch (e) { bM = null; }
+    $("src-hint").textContent = "Mesure combinée : " + (MIC.ctx ? "micro " + fmt(MIC.ctx.sampleRate / 1000, 1) + " kHz" : "micro absent") + " + " + hA + ". Gardez le téléphone immobile sur le réducteur.";
+    if (S.hold || (!bA && !bM)) return;
+    var Ra = bA ? AV.analyse(bA.x, bA.fs, { calib: true, fLo: fLoIso() }) : null, Rm = null;
+    if (bM) { var b = envBand(); Rm = AV.analyse(bM.x, bM.fs, { calib: false, env: [b[0], Math.min(b[1], bM.fs / 2 * 0.95)] }); }
+    var dA = Ra ? AV.diagnoseAuto(Ra, cfg) : null, R = Rm || Ra, D;
+    if (Rm) {
+      D = AV.diagnoseAuto(Rm, cfg, dA && dA.fMes ? { fMes: dA.fMes } : null);
+      if (dA) {
+        D.defauts = D.defauts.filter(function (x) { return ROT.indexOf(x.key) < 0; }).concat(dA.defauts.filter(function (x) { return ROT.indexOf(x.key) >= 0; }));
+        var ord = { "élevée": 0, "moyenne": 1, "faible": 2 }; D.defauts.sort(function (a, c) { return ord[a.conf] - ord[c.conf]; });
+        D.zone = dA.zone; Rm.acc = { vrms: Ra.vrms, arms: Ra.arms, band: Ra.band, fs: Ra.fs };
+      }
+    } else D = dA;
+    R.src = "red"; R.time = Date.now(); R.axe = $("acc-axe").value; R.test = "";
+    S.last = R; S.lastX = bM ? bM.x : bA.x; S.diag = D;
+    showResult(R);
+  }
+  function mesurables(R) {
+    var F = AV.computeFreqs(cfg), eng = F.gears.some(function (g) { return g.gmf > 0 && g.gmf < R.fs / 2 * 0.95; });
+    return { roul: !!R.env, eng: eng, rot: !!(R.calib || R.acc) };
+  }
+  function bilanHtml(R, D) {
+    var B = AV.bilan(D, mesurables(R)), lab = { bon: "Bon", surveiller: "À surveiller", defaut: "Défaut", nonmesure: "Non mesuré" }, col = { bon: "var(--ok)", surveiller: "var(--warn)", defaut: "var(--bad)", nonmesure: "var(--muted)" };
+    var worst = D.defauts[0], h;
+    if (worst) h = '<div class="verdict" style="background:' + (worst.conf === "élevée" ? "var(--badbg);color:var(--bad)" : "var(--warnbg);color:var(--warn)") + '">' + (worst.conf === "élevée" ? "Défaut détecté : " : "À surveiller : ") + esc(worst.titre) + '<br><small style="font-weight:500">' + esc(worst.organe) + "</small></div>";
+    else h = '<div class="verdict" style="background:var(--okbg);color:var(--ok)">Aucun défaut détecté sur les organes mesurés</div>';
+    h += B.map(function (o) {
+      var why = o.defauts.length ? o.defauts.map(function (x) { return x.titre.replace(/^(Roulement|Engrenage) – /, "") + " (" + x.organe + ")"; }).join(" ; ")
+        : o.etat === "bon" ? "Aucun signe de défaut" : (o.id === "arbres" ? "Il faut l'accéléromètre" : o.id === "roul" ? "Il faut le micro" : "Engrènement hors de portée du capteur");
+      return '<div class="org-row" data-go="diag"><span class="dot" style="background:' + col[o.etat] + '"></span><span class="nm">' + esc(o.nom) + "<small>" + esc(why) + '</small></span><span class="et et-' + o.etat + '">' + lab[o.etat] + "</span></div>";
+    }).join("");
+    return h + '<p class="hint">Touchez une ligne pour voir les causes et quoi faire.</p>';
+  }
   function tick() {
     if (!S.running) return;
+    if (S.src === "red") return tickRed();
     var blk = null;
     try { blk = S.src === "acc" ? processAcc() : S.src === "mic" ? processMic() : processTest(); } catch (e) { blk = null; }
     if (!blk || S.hold) return;
@@ -340,12 +380,14 @@
     if (R.env) pEnv.set(R.env, R.edf, R.calib ? "m/s²" : "dB rel.", !R.calib, envDefMax());
     else { pEnv.arr = null; pEnv.draw(); $("env-read").textContent = "Spectre d'enveloppe : il faut le micro (ou le signal d'essai). L'accéléromètre du téléphone est trop lent pour voir les chocs des roulements."; }
     drawWave($("cv-wave"), S.lastX, R.fs);
+    $("bilan").innerHTML = bilanHtml(R, S.diag);
     // valeurs
-    if (R.calib) {
-      $("k-v").textContent = fmt(R.vrms, 2) + " mm/s";
-      var z = AV.isoZone(R.vrms, cfg.classe); $("k-zone").innerHTML = '<span class="zone z' + z + '">' + esc(AV.ZONES[z].split(" – ")[0] + " – " + AV.ZONES[z].split(" – ")[1].split(",")[0]) + "</span>";
-      $("k-a-l").textContent = "Accélération eff."; $("k-a").textContent = fmt(R.arms, 2) + " m/s²";
-      if (R.fs / 2 < 100) $("k-zone").innerHTML += '<i style="display:block">bande ' + fmt(R.band[0], 0) + "–" + fmt(R.band[1], 0) + " Hz seulement</i>";
+    var K = R.calib ? R : R.acc;
+    if (K) {
+      $("k-v").textContent = fmt(K.vrms, 2) + " mm/s";
+      var z = AV.isoZone(K.vrms, cfg.classe); $("k-zone").innerHTML = '<span class="zone z' + z + '">' + esc(AV.ZONES[z].split(" – ")[0] + " – " + AV.ZONES[z].split(" – ")[1].split(",")[0]) + "</span>";
+      $("k-a-l").textContent = "Accélération eff."; $("k-a").textContent = fmt(K.arms, 2) + " m/s²";
+      if (K.fs / 2 < 100) $("k-zone").innerHTML += '<i style="display:block">bande ' + fmt(K.band[0], 0) + "–" + fmt(K.band[1], 0) + " Hz seulement</i>";
     } else {
       $("k-v").textContent = "—"; $("k-zone").innerHTML = "<i>micro non calibré</i>";
       $("k-a-l").textContent = "Niveau global"; $("k-a").textContent = fmt(20 * Math.log10(Math.max(R.rms, 1e-9)), 1) + " dB";
@@ -363,17 +405,22 @@
     if (S.running) stopMeasure();
     S.src = src;
     Array.prototype.forEach.call(document.querySelectorAll("#src-seg button"), function (b) { b.classList.toggle("on", b.dataset.src === src); });
-    $("acc-opts").hidden = src !== "acc"; $("test-opts").hidden = src !== "test";
+    $("acc-opts").hidden = src !== "acc" && src !== "red"; $("test-opts").hidden = src !== "test";
     var u = $("spec-unit");
-    if (src === "mic") u.innerHTML = '<option value="db">Niveau (dB relatifs)</option>';
+    if (src === "mic" || src === "red") u.innerHTML = '<option value="db">Niveau (dB relatifs)</option>';
     else u.innerHTML = '<option value="vel">Vitesse (mm/s)</option><option value="acc">Accélération (m/s²)</option>';
     if (src === "test") u.value = "acc";
-    $("src-hint").textContent = src === "acc" ? "Posez le téléphone à plat, bien appuyé sur le palier, puis Démarrer. Idéal pour le balourd, le désalignement et le jeu."
+    $("src-hint").textContent = src === "red" ? "Posez le téléphone à plat sur le carter du réducteur, près d'un palier, le bas du téléphone (micro) contre le métal. Une seule mesure contrôle roulements, dents, alignement pignon / roue et accouplement."
+      : src === "acc" ? "Posez le téléphone à plat, bien appuyé sur le palier, puis Démarrer. Idéal pour le balourd, le désalignement et le jeu."
       : src === "mic" ? "Plaquez le bas du téléphone (micro) contre le palier ou utilisez une tige métallique. Idéal pour les roulements et l'engrènement."
       : "Signal calculé pour s'entraîner sans machine : choisissez un défaut et observez le spectre puis le diagnostic.";
   }
   function startMeasure() {
-    var p = S.src === "acc" ? startAcc() : S.src === "mic" ? startMic() : Promise.resolve();
+    var p = S.src === "red" ? Promise.all([startMic().then(function () { return 1; }, function (e) { S.micErr = e; return 0; }), startAcc().then(function () { return 1; }, function () { return 0; })]).then(function (r) {
+        if (!r[0] && !r[1]) throw S.micErr || new Error("Aucun capteur disponible.");
+        if (!r[0]) toast("Micro refusé : seuls l'accouplement et les arbres seront contrôlés.");
+      })
+      : S.src === "acc" ? startAcc() : S.src === "mic" ? startMic() : Promise.resolve();
     $("btn-start").disabled = true;
     p.then(function () {
       S.running = true; S.hold = false; $("btn-start").disabled = false; $("btn-start").textContent = "■ Arrêter"; $("btn-hold").disabled = false; $("btn-hold").textContent = "❚❚ Figer";
@@ -493,9 +540,11 @@
     var R = S.last, D = S.diag;
     if (!R) h += '<p class="empty">Faites d\'abord une mesure (onglet Mesure), ou utilisez le « Signal d\'essai » pour vous entraîner.</p>';
     else {
-      var srcN = { acc: "Accéléromètre", mic: "Micro", test: "Signal d'essai" }[R.src];
+      var srcN = { red: "Réducteur (micro + accéléromètre)", acc: "Accéléromètre", mic: "Micro", test: "Signal d'essai" }[R.src];
       h += '<p class="hint" style="margin-top:0">' + esc(srcN) + (R.test ? " (" + esc(testName(R.test)) + ")" : "") + " · " + new Date(R.time).toLocaleString("fr-FR") + " · " + esc(cfg.nom) + "</p>";
-      if (R.calib) { var z = AV.isoZone(R.vrms, cfg.classe); h += '<div class="item"><div class="item-h"><b>Sévérité globale : ' + fmt(R.vrms, 2) + ' mm/s eff.</b><span class="zone z' + z + '">' + z + "</span></div><p class=\"hint\" style=\"margin-top:4px\">" + esc(AV.ZONES[z]) + " (" + esc(AV.CLASSES[cfg.classe].nom) + ")." + (R.fs / 2 < 200 ? " Attention : bande limitée à " + fmt(R.band[0], 0) + "–" + fmt(R.band[1], 0) + " Hz par le capteur du téléphone." : "") + "</p></div>"; }
+      h += '<h3 style="margin-top:4px">Bilan par organe</h3>' + bilanHtml(R, D);
+      var K = R.calib ? R : R.acc;
+      if (K) { var z = AV.isoZone(K.vrms, cfg.classe); h += '<div class="item"><div class="item-h"><b>Sévérité globale : ' + fmt(K.vrms, 2) + ' mm/s eff.</b><span class="zone z' + z + '">' + z + "</span></div><p class=\"hint\" style=\"margin-top:4px\">" + esc(AV.ZONES[z]) + " (" + esc(AV.CLASSES[cfg.classe].nom) + ")." + (K.fs / 2 < 200 ? " Attention : bande limitée à " + fmt(K.band[0], 0) + "–" + fmt(K.band[1], 0) + " Hz par le capteur du téléphone." : "") + "</p></div>"; }
       if (D.defauts.length) h += D.defauts.map(defHtml).join("");
       else h += '<div class="item"><b>Aucun défaut caractéristique détecté.</b><p class="hint" style="margin-top:4px">Aucun pic anormal aux fréquences de la machine. Continuer la surveillance (même point, même direction).</p></div>';
       if (D.infos.length) h += '<h3>Informations</h3><ul style="font-size:14px;margin:0;padding-left:18px">' + D.infos.map(function (s) { return "<li>" + esc(s) + "</li>"; }).join("") + "</ul>";
@@ -539,7 +588,7 @@
   function cleanHist(a) {
     return (Array.isArray(a) ? a : []).filter(function (m) { return m && typeof m === "object" && typeof m.id === "string"; }).map(function (m) {
       return { id: m.id, time: +m.time || 0, equip: String(m.equip || ""), point: String(m.point || ""), dir: ["H", "V", "A", ""].indexOf(m.dir) >= 0 ? m.dir : "", note: String(m.note || ""),
-        src: ["acc", "mic", "test"].indexOf(m.src) >= 0 ? m.src : "acc", test: String(m.test || ""), calib: !!m.calib, vrms: +m.vrms || 0, arms: +m.arms || 0, level: +m.level || 0, crest: +m.crest || 0, kurt: +m.kurt || 0,
+        src: ["red", "acc", "mic", "test"].indexOf(m.src) >= 0 ? m.src : "acc", test: String(m.test || ""), calib: !!m.calib, vrms: +m.vrms || 0, arms: +m.arms || 0, level: +m.level || 0, crest: +m.crest || 0, kurt: +m.kurt || 0,
         zone: "ABCD".indexOf(m.zone) >= 0 && m.zone ? m.zone : "", classe: String(m.classe || ""), f0: +m.f0 || 0, fs: +m.fs || 0,
         defauts: (Array.isArray(m.defauts) ? m.defauts : []).map(function (d) { return { titre: String(d && d.titre || ""), organe: String(d && d.organe || ""), conf: String(d && d.conf || "") }; }),
         spec: m.spec && Array.isArray(m.spec.v) ? { fmax: +m.spec.fmax || 0, unit: String(m.spec.unit || ""), db: !!m.spec.db, v: m.spec.v.map(Number).slice(0, 400) } : null };
@@ -570,10 +619,10 @@
       if (e.target === m || (b && b.dataset.x === "cancel")) { m.remove(); return; }
       if (b && b.dataset.d) { dir = b.dataset.d; Array.prototype.forEach.call(m.querySelectorAll("#sv-dir button"), function (x) { x.classList.toggle("on", x === b); }); return; }
       if (b && b.dataset.x === "ok") {
-        var R = S.last, D = S.diag;
+        var R = S.last, D = S.diag, K = R.calib ? R : R.acc;
         var rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), time: R.time, equip: $("sv-eq").value.trim() || cfg.nom, point: $("sv-pt").value, dir: dir, note: $("sv-note").value.trim(),
-          src: R.src, test: R.test || "", calib: R.calib, vrms: R.calib ? +R.vrms.toFixed(3) : 0, arms: R.calib ? +R.arms.toFixed(3) : 0, level: R.calib ? 0 : +(20 * Math.log10(Math.max(R.rms, 1e-9))).toFixed(1),
-          crest: +R.crest.toFixed(2), kurt: +R.kurt.toFixed(2), zone: R.calib ? AV.isoZone(R.vrms, cfg.classe) : "", classe: cfg.classe, f0: +currentF0().toFixed(3), fs: Math.round(R.fs),
+          src: R.src, test: R.test || "", calib: !!K, vrms: K ? +K.vrms.toFixed(3) : 0, arms: K ? +K.arms.toFixed(3) : 0, level: R.calib ? 0 : +(20 * Math.log10(Math.max(R.rms, 1e-9))).toFixed(1),
+          crest: +R.crest.toFixed(2), kurt: +R.kurt.toFixed(2), zone: K ? AV.isoZone(K.vrms, cfg.classe) : "", classe: cfg.classe, f0: +currentF0().toFixed(3), fs: Math.round(R.fs),
           defauts: D.defauts.map(function (d) { return { titre: d.titre, organe: d.organe, conf: d.conf }; }), spec: snapSpec(R) };
         H.unshift(cleanHist([rec])[0]); if (H.length > 300) H.length = 300; saveHist();
         lastSave = { equip: rec.equip, point: rec.point, dir: dir }; lsSet("av.last", JSON.stringify(lastSave));
@@ -586,7 +635,7 @@
   var HF = { equip: "", confirm: null, open: null };
   function recText(m) {
     var L = ["*MESURE DE VIBRATION*", m.equip + " — " + m.point + (m.dir ? " — " + m.dir : ""), new Date(m.time).toLocaleString("fr-FR"),
-      "Capteur : " + { acc: "accéléromètre du téléphone", mic: "micro du téléphone", test: "signal d'essai" }[m.src] + (m.test ? " (" + testName(m.test) + ")" : "")];
+      "Capteur : " + { red: "micro + accéléromètre (réducteur)", acc: "accéléromètre du téléphone", mic: "micro du téléphone", test: "signal d'essai" }[m.src] + (m.test ? " (" + testName(m.test) + ")" : "")];
     if (m.calib) L.push("Vitesse eff. : " + fmt(m.vrms, 2) + " mm/s — " + (AV.ZONES[m.zone] || ""), "Accélération eff. : " + fmt(m.arms, 2) + " m/s²");
     else L.push("Niveau global : " + fmt(m.level, 1) + " dB (relatif)");
     L.push("Facteur de crête : " + fmt(m.crest, 1) + " · Kurtosis : " + fmt(m.kurt, 1), "Rotation : " + Math.round(m.f0 * 60) + " tr/min");
@@ -607,7 +656,7 @@
       h += list.map(function (m) {
         var op = HF.open === m.id;
         var s = '<div class="item"><div class="item-h"><b>' + esc(m.point) + (m.dir ? " · " + m.dir : "") + "</b>" + (m.calib ? '<span class="zone z' + m.zone + '">' + fmt(m.vrms, 2) + " mm/s</span>" : '<span class="zone" style="background:var(--panel)">' + fmt(m.level, 1) + " dB</span>") + "</div>" +
-          '<div class="hint" style="margin-top:2px">' + esc(m.equip) + " · " + new Date(m.time).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) + " · " + ({ acc: "accéléro.", mic: "micro", test: "essai" }[m.src]) + "</div>" +
+          '<div class="hint" style="margin-top:2px">' + esc(m.equip) + " · " + new Date(m.time).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) + " · " + ({ red: "réducteur", acc: "accéléro.", mic: "micro", test: "essai" }[m.src]) + "</div>" +
           '<div style="font-size:14px;margin-top:4px">' + (m.defauts.length ? m.defauts.map(function (d) { return esc(d.titre) + ' <span style="color:var(--muted)">(' + esc(d.conf) + ")</span>"; }).join(" · ") : '<span style="color:var(--ok)">Aucun défaut caractéristique</span>') + "</div>";
         if (op) {
           s += (m.note ? '<p style="font-size:14px;margin:6px 0 0">' + esc(m.note) + "</p>" : "") + '<canvas class="trend" data-snap="' + m.id + '" style="height:150px;margin-top:8px"></canvas>' +
@@ -722,7 +771,7 @@
     y = 40;
     sec("Mesure");
     para("Point : " + m.point + (m.dir ? "   Direction : " + m.dir : ""), 11, "bold");
-    para("Capteur : " + { acc: "accéléromètre du téléphone", mic: "micro du téléphone (niveaux relatifs)", test: "signal d'essai (formation)" }[m.src] + (m.test ? " - " + testName(m.test) : "") + " - " + m.fs + " éch./s", 10.5);
+    para("Capteur : " + { red: "micro + accéléromètre du téléphone", acc: "accéléromètre du téléphone", mic: "micro du téléphone (niveaux relatifs)", test: "signal d'essai (formation)" }[m.src] + (m.test ? " - " + testName(m.test) : "") + " - " + m.fs + " éch./s", 10.5);
     if (m.calib) { para("Vitesse efficace : " + fmt(m.vrms, 2) + " mm/s   -   " + (AV.ZONES[m.zone] || ""), 11, "bold", 0, m.zone === "D" ? [170, 40, 30] : m.zone === "C" ? [150, 100, 20] : [30, 110, 60]); para("Accélération efficace : " + fmt(m.arms, 2) + " m/s2   -   " + ((AV.CLASSES[m.classe] || {}).nom || ""), 10.5); }
     else para("Niveau global : " + fmt(m.level, 1) + " dB (relatif, non calibré)", 10.5);
     para("Facteur de crête : " + fmt(m.crest, 1) + "   Kurtosis : " + fmt(m.kurt, 1) + "   Rotation : " + Math.round(m.f0 * 60) + " tr/min", 10.5);
@@ -780,6 +829,7 @@
   $("src-seg").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) setSrc(b.dataset.src); });
   $("btn-start").addEventListener("click", function () { if (S.running) stopMeasure(); else startMeasure(); });
   $("btn-hold").addEventListener("click", function () { S.hold = !S.hold; $("btn-hold").textContent = S.hold ? "▶ Reprendre" : "❚❚ Figer"; $("hdr-state").textContent = S.hold ? "Figé" : "Mesure"; });
+  $("bilan").addEventListener("click", function (e) { if (e.target.closest("[data-go]")) go("diag"); });
   $("btn-diag").addEventListener("click", function () { go("diag"); });
   $("btn-save").addEventListener("click", openSave);
   $("spec-unit").addEventListener("change", function () { if (S.last) showResult(S.last); });
@@ -797,7 +847,7 @@
     Object.keys(AV.CLASSES).map(function (k) { var c = AV.CLASSES[k]; return "<tr><td>" + esc(c.nom) + "</td>" + c.l.map(function (v) { return '<td class="n">' + fmt(v, 1) + "</td>"; }).join("") + "</tr>"; }).join("") +
     '</table></div><p class="hint">A : bon · B : acceptable · C : tolérable, planifier · D : dangereux. Mesure entre 10 et 1 000 Hz (2 à 1 000 Hz sous 600 tr/min).</p>';
   chips("chips-spec", "spec"); chips("chips-env", "env");
-  setSrc("acc");
+  setSrc("red");
   saveCfg();
   pSpec.draw(); pEnv.draw(); drawWave($("cv-wave"), null, 1);
   panZoom($("pz-schema"));

@@ -211,6 +211,7 @@
     ["bpfi", "Roulement : bague intérieure écaillée"],
     ["bille", "Roulement : élément roulant abîmé"],
     ["usure", "Engrenage : usure des dentures (étage 1)"],
+    ["align_eng", "Engrenage : mauvais alignement pignon / roue (étage 1)"],
     ["dent", "Engrenage : dent cassée sur le pignon d'entrée"],
     ["excent", "Engrenage : roue excentrée (étage 1)"]
   ];
@@ -244,6 +245,7 @@
         acc(g1.gmf, 0.45); acc(2 * g1.gmf, 0.45); acc(3 * g1.gmf, 0.25);
         for (var k = 1; k <= 3; k++) { [g1.fin, g1.fout].forEach(function (fm) { acc(g1.gmf + k * fm, 0.08); acc(g1.gmf - k * fm, 0.08); acc(2 * g1.gmf + k * fm, 0.05); acc(2 * g1.gmf - k * fm, 0.05); }); }
       } break;
+      case "align_eng": if (g1 && g1.gmf) { acc(g1.gmf, 0.08); acc(2 * g1.gmf, 0.6); acc(3 * g1.gmf, 0.18); acc(g1.gmf + g1.fin, 0.03); acc(g1.gmf - g1.fin, 0.03); vel(2 * f0, 0.8); } break;
       case "dent": chocs(f0, 3.0, 2400, 500, 0, 0, 0.002); if (g1 && g1.gmf) for (var k2 = 1; k2 <= 5; k2++) { acc(g1.gmf + k2 * f0, 0.06); acc(g1.gmf - k2 * f0, 0.06); } break;
       case "excent": if (g1 && g1.gmf) {
         var fo = g1.fout, A = 0.5, ph1 = Math.random() * TW;
@@ -309,6 +311,8 @@
       actions: ["Défaut souvent avancé : remplacer le roulement au plus tôt", "Vérifier le graissage"] },
     usure: { titre: "Engrenage – usure des dentures", causes: ["Usure normale en fin de vie", "Huile dégradée, niveau bas, mauvaise viscosité", "Surcharge, jeu d'engrènement incorrect"],
       actions: ["Contrôler niveau et état de l'huile (couleur, limaille sur bouchon magnétique)", "Inspecter les dentures par la trappe de visite", "Vérifier le jeu d'engrènement et la portée de denture (bleu de Prusse)"] },
+    align_eng: { titre: "Engrenage – mauvais alignement pignon / roue", causes: ["Arbres du pignon et de la roue non parallèles (carter déformé, alésages usés)", "Roulements usés qui laissent l'arbre se déplacer (jeu)", "Mauvais remontage, cales ou pattes de fixation du carter mal serrées", "La dent porte sur un seul bord : usure et piqûres d'un seul côté"],
+      actions: ["Contrôler la portée de denture au bleu de Prusse (elle doit couvrir toute la largeur)", "Mesurer le jeu des roulements des deux arbres", "Vérifier le serrage du carter et des pattes, le pied boiteux", "Faire une mesure axiale (A) : un niveau axial élevé confirme"] },
     pignon: { titre: "Engrenage – défaut localisé sur le pignon", causes: ["Dent ébréchée, fissurée ou piquée (pitting)", "Excentricité ou faux-rond du pignon / arbre fléchi"],
       actions: ["Inspecter les dents du pignon (trappe de visite, endoscope)", "Contrôler le faux-rond de l'arbre", "Analyser l'huile"] },
     roue: { titre: "Engrenage – défaut localisé sur la roue", causes: ["Roue excentrée ou voilée", "Dent abîmée sur la roue, alésage usé"],
@@ -320,13 +324,14 @@
   };
 
   /* ---------- Diagnostic automatique ---------- */
-  function diagnoseAuto(R, cfg) {
+  function diagnoseAuto(R, cfg, opt) {
     var res = { defauts: [], infos: [], scale: 1 }, F0 = computeFreqs(cfg);
     if (!R || !(F0.shafts[0].f > 0)) { res.infos.push("Indiquez la vitesse du moteur dans l'onglet Fréquences."); return res; }
     var S = R.calib ? R.vel : R.amp, A = R.amp, d = R.df, nyq = R.fs / 2;
     // 1) affinage de la vitesse à partir du pic 1× mesuré (±3 %)
     var f0n = F0.shafts[0].f, s0 = sig(S, d, f0n, Math.max(1.5 * d, 0.03 * f0n));
-    if (s0.ok && s0.ratio > 8 && Math.abs(s0.f - f0n) <= 0.03 * f0n + d) {
+    if (opt && opt.fMes > 0) { res.fMes = opt.fMes; res.scale = opt.fMes / f0n; }
+    else if (s0.ok && s0.ratio > 8 && Math.abs(s0.f - f0n) <= 0.03 * f0n + d) {
       // interpolation parabolique pour une meilleure précision
       var k = Math.round(s0.f / d);
       if (k > 1 && k < S.length - 1) { var y1 = S[k - 1], y2 = S[k], y3 = S[k + 1], den = y1 - 2 * y2 + y3; var dk = den !== 0 ? 0.5 * (y1 - y3) / den : 0; if (Math.abs(dk) <= 0.5) res.fMes = (k + dk) * d; else res.fMes = k * d; }
@@ -341,7 +346,8 @@
     var jeuF = [];
     // 2) défauts de rotation (balourd, désalignement, jeu) — spectre basse fréquence
     F.shafts.forEach(function (s, i) {
-      var f = s.f; if (!(f > 4 * d) || 3 * f > nyq) return;
+      var f = s.f; if (!(f > 4 * d) || f > nyq * 0.9) return;
+      var vu2 = 2 * f < nyq * 0.95;
       var tol = Math.max(1.5 * d, 0.01 * f);
       var r1 = sig(S, d, f, tol), r2 = sig(S, d, 2 * f, tol), hc = 0, hh = 0;
       for (var h = 3; h <= 10; h++) { if (h * f < nyq && sig(S, d, h * f, tol).ratio > 4) hc++; }
@@ -355,7 +361,7 @@
       if (r2.ratio > 6 && r2.a >= 0.5 * r1.a && r1.ratio > 4 && (R.calib ? Math.max(r1.a, r2.a) >= lim[0] * 0.8 : true))
         add("desal", s.nom + " / accouplement", jeu ? "faible" : (r2.a >= r1.a ? "élevée" : "moyenne"), ["2× = " + fmt(r2.a, 2) + U + " (" + Math.round(100 * r2.a / Math.max(r1.a, 1e-12)) + " % du 1×)", "Confirmer par une mesure axiale (A) : un niveau axial élevé confirme le désalignement"]);
       else if (sigOk && r1.ratio > 8 && r1.a > 2 * r2.a && hc < 3)
-        add("balourd", s.nom, R.calib ? (r1.a >= lim[1] ? "élevée" : "moyenne") : "faible", ["1× dominant = " + fmt(r1.a, 2) + U + " à " + fmt(r1.f, 2) + " Hz (" + Math.round(r1.f * 60) + " tr/min)", "2× faible (" + fmt(r2.a, 2) + U + ")", "Confirmer : vibration surtout radiale (H et V), sans grand niveau axial"]);
+        add("balourd", s.nom, R.calib ? (r1.a >= lim[1] && vu2 ? "élevée" : "moyenne") : "faible", ["1× dominant = " + fmt(r1.a, 2) + U + " à " + fmt(r1.f, 2) + " Hz (" + Math.round(r1.f * 60) + " tr/min)", vu2 ? "2× faible (" + fmt(r2.a, 2) + U + ")" : "2× hors de portée de ce capteur : le désalignement ne peut pas être exclu", "Confirmer : vibration surtout radiale (H et V), sans grand niveau axial"]);
     });
 
     // 3) roulements — spectre d'enveloppe
@@ -410,8 +416,14 @@
         for (var k = 1; k <= 3; k++) [g.gmf + k * fm, g.gmf - k * fm].forEach(function (fx) { var q = sig(A, d, fx, tol); if (!harmJeu(fx) && q.ratio > 4 && q.a >= 0.1 * a1.a) n++; });
         return n;
       }
-      var si = sb(g.fin), so = sb(g.fout), usure = a2.ratio > 6 && a2.a >= 0.5 * a1.a;
-      if (usure && (si + so) >= 2)
+      var si = sb(g.fin), so = sb(g.fout), sbt = Math.max(si, 0) + Math.max(so, 0), a3 = sig(A, d, 3 * g.gmf, tolG);
+      var usure = a2.ratio > 6 && a2.a >= 0.5 * a1.a && sbt >= 4;
+      var conf2 = F.gears.some(function (o) { if (o === g || !(o.gmf > 0)) return false; for (var k = -3; k <= 3; k++) { if (Math.abs(2 * g.gmf - (o.gmf + k * o.fin)) <= tolG + d || Math.abs(2 * g.gmf - (o.gmf + k * o.fout)) <= tolG + d) return true; } return false; });
+      var align = a2.ratio > 6 && a2.a >= a1.a && sbt <= 3 && !conf2;
+      if (a2.ratio > 6 && a2.a >= a1.a && conf2) res.infos.push("Étage " + g.etage + " : 2×GMF (" + fmt(2 * g.gmf, 0) + " Hz) coïncide avec l'engrènement d'un autre étage, alignement non jugé sur cet étage.");
+      if (align)
+        add("align_eng", "Étage " + g.etage + " (" + g.z1 + "/" + g.z2 + ")", a2.a >= 1.5 * a1.a ? "élevée" : "moyenne", ["2×GMF plus fort que GMF : " + Math.round(100 * a2.a / a1.a) + " % (" + fmt(2 * g.gmf, 0) + " Hz)" + (a3.ratio > 6 ? ", 3×GMF présent" : ""), "Peu de bandes latérales (" + sbt + ") : les dents ne sont pas usées, elles portent mal", "Confirmer par une mesure axiale (A) et la portée au bleu"]);
+      else if (usure)
         add("usure", "Étage " + g.etage + " (" + g.z1 + "/" + g.z2 + ")", a2.a >= 0.8 * a1.a ? "élevée" : "moyenne", ["2×GMF = " + Math.round(100 * a2.a / a1.a) + " % de GMF (harmoniques d'engrènement élevées)", "Bandes latérales : " + Math.max(si, 0) + " à ± rotation du pignon, " + Math.max(so, 0) + " à ± rotation de la roue"]);
       else {
         if (si >= 3) add("pignon", "Étage " + g.etage + " – pignon z = " + g.z1 + " (" + F.shafts[g.etage - 1].nom.toLowerCase() + ")", si >= 5 ? "élevée" : "moyenne", [si + " bandes latérales autour de GMF espacées de " + fmt(g.fin, 2) + " Hz (rotation du pignon)"]);
@@ -448,7 +460,9 @@
     ["s15", "Boulons desserrés, cale manquante, fissure du châssis"],
     ["s16", "Accouplement usé (élastiques abîmés, grille sèche)"],
     ["s17", "Dépôts de matière ou pale abîmée sur ventilateur / rotor"],
-    ["s18", "Graisse qui s'échappe ou graisse noire / sèche au palier"]
+    ["s18", "Graisse qui s'échappe ou graisse noire / sèche au palier"],
+    ["s19", "Dents usées ou piquées d'un seul côté (portée de denture sur un bord)"],
+    ["s20", "Bruit d'engrènement aigu et régulier, sans chocs, apparu après remontage"]
   ];
   var CAUSES_Q = [
     { id: "balourd", nom: "Balourd", w: { s1: 3, s17: 3, s14: 1, s2: -1, s3: -1 } },
@@ -460,6 +474,7 @@
     { id: "usure", nom: "Usure des dentures du réducteur", w: { s9: 3, s10: 2, s11: 2 } },
     { id: "dent", nom: "Dent cassée ou ébréchée", w: { s7: 3, s10: 3, s9: 1 } },
     { id: "lub_red", nom: "Lubrification du réducteur insuffisante / huile dégradée", w: { s11: 3, s8: 1, s9: 1, s10: 1 } },
+    { id: "align_eng", nom: "Mauvais alignement pignon / roue", w: { s19: 4, s20: 3, s2: 2, s9: 1, s12: 1 } },
     { id: "excent", nom: "Roue ou arbre excentré / arbre faussé", w: { s1: 1, s9: 2, s12: 1 } },
     { id: "elec", nom: "Origine électrique (moteur)", w: { s13: 4, s1: 1 } },
     { id: "reson", nom: "Résonance (fréquence propre du châssis)", w: { s14: 4, s15: 1 } }
@@ -474,6 +489,7 @@
     usure: "Analyser l'huile, inspecter les dentures, vérifier la portée et le jeu d'engrènement.",
     dent: "Arrêter et inspecter les dentures, récupérer les morceaux, remplacer le pignon ou la roue.",
     lub_red: "Faire l'appoint ou la vidange avec l'huile préconisée, rechercher la cause (fuite, eau).",
+    align_eng: "Contrôler la portée de denture au bleu, le jeu des roulements, le parallélisme des arbres et le serrage du carter.",
     excent: "Contrôler le faux-rond des arbres et des roues au comparateur.",
     elec: "Faire contrôler le moteur par l'électricien (barres rotor, entrefer, alimentation).",
     reson: "Éviter cette vitesse, rigidifier le châssis ou ajouter des renforts."
@@ -486,6 +502,22 @@
     }).filter(function (c) { return c.score > 0; });
     out.sort(function (a, b) { return b.score - a.score || b.pct - a.pct; });
     return out;
+  }
+
+  /* ---------- Bilan par organe du réducteur ---------- */
+  var ORGANES = [
+    { id: "roul", nom: "Roulements", keys: ["bpfo", "bpfi", "bsf", "ftf"] },
+    { id: "dents", nom: "Dents des engrenages (usure, casse)", keys: ["usure", "dent", "pignon", "roue"] },
+    { id: "align", nom: "Alignement pignon / roue", keys: ["align_eng"] },
+    { id: "arbres", nom: "Accouplement et arbres (désalignement, balourd, jeu)", keys: ["desal", "balourd", "jeu"] }
+  ];
+  function bilan(D, mes) { // mes : { roul, eng, rot } = organes mesurables
+    return ORGANES.map(function (o) {
+      var f = D.defauts.filter(function (x) { return o.keys.indexOf(x.key) >= 0; });
+      var m = o.id === "roul" ? mes.roul : o.id === "arbres" ? mes.rot : mes.eng;
+      var st = f.length ? (f.some(function (x) { return x.conf === "élevée"; }) ? "defaut" : "surveiller") : (m ? "bon" : "nonmesure");
+      return { id: o.id, nom: o.nom, etat: st, defauts: f };
+    });
   }
 
   /* ---------- Rééchantillonnage régulier (accéléromètre) ---------- */
@@ -503,5 +535,5 @@
 
   G.AV = { fft: fft, analyse: analyse, pow2floor: pow2floor, pow2ceil: pow2ceil, BEARINGS: BEARINGS, bearingFactors: bearingFactors, factorsOf: factorsOf,
     computeFreqs: computeFreqs, markers: markers, shaftNames: shaftNames, CLASSES: CLASSES, ZONES: ZONES, isoZone: isoZone, TEST_DEFAUTS: TEST_DEFAUTS, genTest: genTest,
-    sig: sig, topPeaks: topPeaks, identify: identify, DEF: DEF, diagnoseAuto: diagnoseAuto, SYMPTOMES: SYMPTOMES, CAUSES_Q: CAUSES_Q, diagnoseQuestions: diagnoseQuestions, resample: resample, gcd: gcd };
+    sig: sig, topPeaks: topPeaks, identify: identify, DEF: DEF, diagnoseAuto: diagnoseAuto, ORGANES: ORGANES, bilan: bilan, SYMPTOMES: SYMPTOMES, CAUSES_Q: CAUSES_Q, diagnoseQuestions: diagnoseQuestions, resample: resample, gcd: gcd };
 })(typeof window !== "undefined" ? window : globalThis);
