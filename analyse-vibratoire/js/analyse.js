@@ -136,7 +136,7 @@
 
   /* ---------- Fréquences caractéristiques de la machine ---------- */
   function shaftNames(nEt) {
-    var a = ["Arbre d'entrée (moteur)"];
+    var a = ["Arbre d'entrée du réducteur (côté moteur)"];
     for (var i = 1; i < nEt; i++) a.push("Arbre intermédiaire " + i);
     if (nEt > 0) a.push("Arbre de sortie");
     return a;
@@ -204,7 +204,7 @@
   function gauss() { var u = 1 - Math.random(), v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(TW * v); }
   var TEST_DEFAUTS = [
     ["sain", "Machine en bon état"],
-    ["balourd", "Balourd (arbre d'entrée)"],
+    ["balourd", "Balourd (arbre d'entrée du réducteur)"],
     ["desal", "Désalignement de l'accouplement"],
     ["jeu", "Desserrage / jeu mécanique"],
     ["bpfo", "Roulement : bague extérieure écaillée"],
@@ -363,8 +363,10 @@
       }
       if (r2.ratio > 6 && r2.a >= 0.5 * r1.a && r1.ratio > 4 && (R.calib ? Math.max(r1.a, r2.a) >= lim[0] * 0.8 : true))
         add("desal", s.nom + " / accouplement", jeu ? "faible" : (r2.a >= r1.a ? "élevée" : "moyenne"), ["2× = " + fmt(r2.a, 2) + U + " (" + Math.round(100 * r2.a / Math.max(r1.a, 1e-12)) + " % du 1×)", "Confirmer par une mesure axiale (A) : un niveau axial élevé confirme le désalignement"]);
+      else if (sigOk && r1.ratio > 8 && r1.a > 2 * r2.a && hc < 3 && R.calib && r1.a < lim[1])
+        res.infos.push(s.nom + " : pic à la rotation (1×) de " + fmt(r1.a, 2) + U + ", niveau normal (sous la limite " + fmt(lim[1], 1) + U + ") : ce pic existe sur toute machine qui tourne, pas de balourd.");
       else if (sigOk && r1.ratio > 8 && r1.a > 2 * r2.a && hc < 3)
-        add("balourd", s.nom, R.calib ? (r1.a >= lim[1] && vu2 ? "élevée" : "moyenne") : "faible", ["1× dominant = " + fmt(r1.a, 2) + U + " à " + fmt(r1.f, 2) + " Hz (" + Math.round(r1.f * 60) + " tr/min)", vu2 ? "2× faible (" + fmt(r2.a, 2) + U + ")" : "2× hors de portée de ce capteur : le désalignement ne peut pas être exclu", "Confirmer : vibration surtout radiale (H et V), sans grand niveau axial"]);
+        add("balourd", s.nom, R.calib ? (r1.a >= lim[2] && vu2 ? "élevée" : "moyenne") : "faible", ["1× dominant = " + fmt(r1.a, 2) + U + " à " + fmt(r1.f, 2) + " Hz (" + Math.round(r1.f * 60) + " tr/min)", vu2 ? "2× faible (" + fmt(r2.a, 2) + U + ")" : "2× hors de portée de ce capteur : le désalignement ne peut pas être exclu", "Confirmer : vibration surtout radiale (H et V), sans grand niveau axial"]);
     });
 
     // 3) roulements — spectre d'enveloppe
