@@ -208,6 +208,70 @@ canvas.trend{display:block;width:100%;height:200px;background:#0c1014;border-rad
 
 <!-- ===================== GUIDE ===================== -->
 <section id="v-guide" class="view" aria-label="Guide">
+  <div class="card" id="mode-emploi">
+    <h2>Mode d'emploi pas à pas</h2>
+    <p class="hint" style="margin-top:0">Touchez une étape pour l'ouvrir. Suivez-les dans l'ordre la première fois.</p>
+    <details open><summary>1. Ouvrir l'application</summary>
+      <ul><li>Dans Chrome, ouvrez le lien de l'appli, ou installez l'APK Android.</li>
+      <li>L'APK est conseillé : il lit l'accéléromètre beaucoup plus vite, la mesure est plus précise.</li>
+      <li>En bas : 5 onglets <b>Mesure – Machine – Diagnostic – Historique – Guide</b>.</li></ul></details>
+    <details><summary>2. S'entraîner avec le mode « Essai »</summary>
+      <ol><li>Onglet <b>Mesure</b> → touchez <b>Essai</b>.</li>
+      <li>Choisissez un défaut dans la liste (par exemple « Roulement : bague extérieure »).</li>
+      <li>Touchez <b>▶ Démarrer la mesure</b> et regardez le bilan en haut.</li>
+      <li>Arrêtez, choisissez un autre défaut, recommencez. Vous voyez ainsi chaque défaut avant de mesurer en vrai.</li></ol></details>
+    <details><summary>3. Décrire le réducteur (onglet Machine)</summary>
+      <p><b>⚠️ Étape la plus importante : des chiffres faux donnent un diagnostic faux.</b></p>
+      <ol><li><b>Nom de l'équipement</b> : par exemple « Réducteur convoyeur 3 ».</li>
+      <li><b>Vitesse du moteur (tr/min)</b> : lue sur la plaque du moteur (par exemple 1480). Si elle est très fausse, l'appli ne trouvera aucun défaut.</li>
+      <li><b>Classe ISO</b> : taille de la machine et socle (rigide ou souple). Si vous ne savez pas, laissez la valeur proposée.</li>
+      <li><b>Étages</b> : pour chaque étage, <b>Z pignon</b> = dents de la petite roue (celle qui entraîne), <b>Z roue</b> = dents de la grande roue. Bouton <b>+ Ajouter un étage</b> pour 2 ou 3 étages, <b>Retirer</b> pour en enlever un. Le nombre de dents se trouve sur la plaque, la notice, ou en comptant les dents.</li>
+      <li><b>Roulements</b> : <b>+ Ajouter un roulement</b>, puis l'emplacement (palier d'entrée…), l'arbre qui le porte (entrée, intermédiaire, sortie) et la référence gravée (par exemple 6308).</li></ol>
+      <p>L'appli enregistre toute seule.</p></details>
+    <details><summary>4. Faire une vraie mesure (onglet Mesure)</summary>
+      <p><b>a) Choisir la source</b></p>
+      <ul><li><b>Réducteur</b> (conseillé) : micro et accéléromètre ensemble. Le micro sert pour les roulements et les dents, l'accéléromètre pour le balourd, le désalignement et le jeu.</li>
+      <li><b>Accéléro</b> : accéléromètre seul. <b>Micro</b> : micro seul.</li></ul>
+      <p><b>b) Poser le téléphone</b></p>
+      <ol><li>Machine en marche normale, à sa vitesse habituelle.</li>
+      <li>Téléphone <b>à plat, bien appuyé</b> sur le carter, <b>près d'un roulement</b> (sur le palier).</li>
+      <li>Le micro (en bas du téléphone) contre le métal.</li>
+      <li>Ne bougez pas, ne parlez pas.</li>
+      <li>⚠️ <b>Sécurité</b> : jamais près d'un accouplement, d'une courroie ou d'une chaîne en mouvement.</li></ol>
+      <p><b>c) Mesurer</b></p>
+      <ol><li>Touchez <b>▶ Démarrer la mesure</b> (acceptez le micro la première fois).</li>
+      <li>Attendez 5 à 10 secondes sans bouger.</li>
+      <li>Touchez <b>❚❚ Figer</b> pour garder l'image, ou arrêtez.</li></ol>
+      <p>Mesurez chaque palier l'un après l'autre (entrée, intermédiaire, sortie) : le défaut est le plus fort près de l'organe abîmé.</p></details>
+    <details><summary>5. Lire le résultat</summary>
+      <p>Le <b>bilan</b> montre 4 lignes : <b>Roulements</b> (bagues, billes, cage), <b>Dents des engrenages</b> (usure, dent cassée), <b>Alignement pignon / roue</b> (les dents portent mal), <b>Accouplement et arbres</b> (balourd, désalignement, jeu).</p>
+      <ul><li>🟢 <b>Bon</b> : rien à signaler.</li>
+      <li>🟠 <b>À surveiller</b> : remesurer bientôt.</li>
+      <li>🔴 <b>Défaut</b> : intervention à prévoir.</li>
+      <li>⚪ <b>Non mesuré</b> : la source ne permet pas de juger cette ligne, utilisez « Réducteur ».</li></ul>
+      <p>Touchez une ligne pour voir la cause et quoi faire.</p>
+      <p>Dessous : la <b>vitesse vibratoire (mm/s)</b> avec sa zone ISO (A = neuf, B = bon, C = limite, D = danger), puis les graphiques : pincez pour agrandir, glissez pour déplacer, touchez un pic pour lire sa fréquence.</p></details>
+    <details><summary>6. Diagnostic détaillé et questionnaire</summary>
+      <ol><li>Touchez <b>Diagnostic de cette mesure</b> ou l'onglet <b>Diagnostic</b>.</li>
+      <li>Chaque défaut affiche sa certitude (faible, moyenne, élevée), ses preuves, ses causes possibles et quoi faire.</li>
+      <li>En bas, le <b>questionnaire</b> : cochez ce que vous voyez, entendez ou sentez (grognement, palier chaud, dents piquées, fuite d'huile…). L'appli classe les causes les plus probables, même sans mesure.</li></ol></details>
+    <details><summary>7. Garder une trace (onglet Historique)</summary>
+      <ol><li>Après une mesure, touchez <b>Enregistrer la mesure</b>.</li>
+      <li>Remplissez le point de mesure (palier entrée…), la direction (H = horizontale, V = verticale, A = axiale, le long de l'arbre) et une remarque si besoin.</li>
+      <li>Dans l'Historique : ouvrir le détail, faire un <b>PDF</b>, l'envoyer par <b>WhatsApp</b>, ou supprimer.</li>
+      <li>La <b>courbe d'évolution</b> montre si la vibration augmente d'une fois à l'autre : c'est le meilleur signe d'une panne qui arrive.</li>
+      <li><b>Exporter la sauvegarde</b> de temps en temps pour ne rien perdre en changeant de téléphone ; <b>Importer une sauvegarde</b> pour la récupérer.</li></ol></details>
+    <details><summary>8. Les erreurs à éviter</summary>
+      <ol><li>❌ Vitesse du moteur fausse → aucun défaut trouvé.</li>
+      <li>❌ Nombre de dents faux → mauvais diagnostic des engrenages.</li>
+      <li>❌ Téléphone qui bouge ou tenu en l'air → mesure faussée : il doit être posé et appuyé.</li>
+      <li>❌ Machine à l'arrêt ou en train de démarrer → il faut la vitesse normale.</li>
+      <li>❌ Parler, ou une autre machine très bruyante juste à côté pendant la mesure.</li>
+      <li>❌ Juger sur une seule mesure : comparez avec les précédentes dans l'Historique.</li>
+      <li>⚠️ Le téléphone donne une indication, pas la certitude d'un appareil professionnel. Avant de démonter, confirmez sur la pièce : jeu au toucher, portée au bleu sur les dents, état de l'huile, température du palier.</li></ol></details>
+    <details><summary>9. En résumé, à chaque contrôle</summary>
+      <p><b>Machine</b> (une seule fois) → <b>Mesure</b> (source Réducteur, téléphone posé sur le palier, 10 s) → lire le <b>bilan</b> → <b>Diagnostic</b> et questionnaire → <b>Enregistrer</b> → comparer dans <b>Historique</b>.</p></details>
+  </div>
   <div class="card">
     <h2>Où placer le capteur</h2>
     <p class="hint" style="margin-top:0">Pincez pour zoomer, glissez pour déplacer, double appui pour revenir.</p>
