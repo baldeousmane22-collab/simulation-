@@ -343,15 +343,18 @@
     var U = R.calib ? " mm/s" : "";
     function add(key, organe, conf, preuves) { res.defauts.push({ key: key, titre: DEF[key].titre, organe: organe, conf: conf, preuves: preuves, causes: DEF[key].causes, actions: DEF[key].actions }); }
 
-    var jeuF = [];
+    var jeuF = [], court = S.length < 65;
+    if (court) res.infos.push("Mesure trop courte pour juger la rotation : allongez la durée d'analyse.");
     // 2) défauts de rotation (balourd, désalignement, jeu) — spectre basse fréquence
     F.shafts.forEach(function (s, i) {
-      var f = s.f; if (!(f > 4 * d) || f > nyq * 0.9) return;
+      var f = s.f; if (court || !(f > 4 * d) || f > nyq * 0.9) return;
       var vu2 = 2 * f < nyq * 0.95;
       var tol = Math.max(1.5 * d, 0.01 * f);
-      var r1 = sig(S, d, f, tol), r2 = sig(S, d, 2 * f, tol), hc = 0, hh = 0;
-      for (var h = 3; h <= 10; h++) { if (h * f < nyq && sig(S, d, h * f, tol).ratio > 4) hc++; }
-      [0.5, 1.5, 2.5].forEach(function (h) { if (sig(S, d, h * f, tol).ratio > 4) hh++; });
+      // amplitude lue sur S (mm/s), émergence jugée sur l'accélération (bruit de fond plat)
+      var sv = function (fx) { var p = sig(S, d, fx, tol), q = sig(A, d, fx, tol); return { a: p.a, f: p.f, ratio: Math.min(p.ratio, q.ratio), ok: p.ok }; };
+      var r1 = sv(f), r2 = sv(2 * f), hc = 0, hh = 0;
+      for (var h = 3; h <= 10; h++) { if (h * f < nyq && sv(h * f).ratio > 4) hc++; }
+      [0.5, 1.5, 2.5].forEach(function (h) { if (sv(h * f).ratio > 4) hh++; });
       var sigOk = R.calib ? r1.a >= lim[0] : r1.ratio > 15;
       var jeu = hc >= 4 || (hh >= 2 && hc >= 2);
       if (jeu && (R.calib ? Math.max(r1.a, r2.a) >= lim[0] * 0.6 : true)) {
@@ -409,14 +412,15 @@
       var tolG = Math.max(1.5 * d, 0.006 * g.gmf), a1 = sig(A, d, g.gmf, tolG), a2 = sig(A, d, 2 * g.gmf, tolG);
       if (a1.ratio < 6) return;
       res.infos.push("Étage " + g.etage + " : engrènement visible à " + fmt(a1.f, 1) + " Hz (" + g.z1 + "/" + g.z2 + " dents).");
-      function sb(fm) {
+      function sb(fm, fo) {
         if (!(fm > 0) || 1.5 * d >= 0.5 * fm) return -1;
         var n = 0, tol = Math.max(1.2 * d, Math.min(0.25 * fm, 0.004 * g.gmf));
         function harmJeu(fx) { return jeuF.some(function (fj) { var h = Math.round(fx / fj); return h >= 1 && Math.abs(fx - h * fj) <= tol + d; }); }
-        for (var k = 1; k <= 3; k++) [g.gmf + k * fm, g.gmf - k * fm].forEach(function (fx) { var q = sig(A, d, fx, tol); if (!harmJeu(fx) && q.ratio > 4 && q.a >= 0.1 * a1.a) n++; });
+        function autre(fx) { if (!(fo > 0)) return false; for (var j = 1; j <= 3; j++) if (Math.abs(Math.abs(fx - g.gmf) - j * fo) <= tol + d) return true; return false; }
+        for (var k = 1; k <= 3; k++) [g.gmf + k * fm, g.gmf - k * fm].forEach(function (fx) { var q = sig(A, d, fx, tol); if (!harmJeu(fx) && !autre(fx) && q.ratio > 4 && q.a >= 0.1 * a1.a) n++; });
         return n;
       }
-      var si = sb(g.fin), so = sb(g.fout), sbt = Math.max(si, 0) + Math.max(so, 0), a3 = sig(A, d, 3 * g.gmf, tolG);
+      var si = sb(g.fin, g.fout), so = sb(g.fout, g.fin), sbt = Math.max(si, 0) + Math.max(so, 0), a3 = sig(A, d, 3 * g.gmf, tolG);
       var usure = a2.ratio > 6 && a2.a >= 0.5 * a1.a && sbt >= 4;
       var conf2 = F.gears.some(function (o) { if (o === g || !(o.gmf > 0)) return false; for (var k = -3; k <= 3; k++) { if (Math.abs(2 * g.gmf - (o.gmf + k * o.fin)) <= tolG + d || Math.abs(2 * g.gmf - (o.gmf + k * o.fout)) <= tolG + d) return true; } return false; });
       var align = a2.ratio > 6 && a2.a >= a1.a && sbt <= 3 && !conf2;
@@ -462,16 +466,17 @@
     ["s17", "Dépôts de matière ou pale abîmée sur ventilateur / rotor"],
     ["s18", "Graisse qui s'échappe ou graisse noire / sèche au palier"],
     ["s19", "Dents usées ou piquées d'un seul côté (portée de denture sur un bord)"],
-    ["s20", "Bruit d'engrènement aigu et régulier, sans chocs, apparu après remontage"]
+    ["s20", "Bruit d'engrènement aigu et régulier, sans chocs, apparu après remontage"],
+    ["s21", "Dents usées, piquées ou écaillées sur toute leur largeur (vu par la trappe de visite)"]
   ];
   var CAUSES_Q = [
     { id: "balourd", nom: "Balourd", w: { s1: 3, s17: 3, s14: 1, s2: -1, s3: -1 } },
     { id: "desal", nom: "Désalignement de l'accouplement", w: { s2: 3, s3: 3, s12: 2, s16: 2, s8: 1, s1: 1 } },
     { id: "jeu", nom: "Desserrage / jeu mécanique", w: { s4: 3, s15: 3, s12: 1, s7: 1 } },
     { id: "roul_lub", nom: "Roulement mal lubrifié", w: { s5: 3, s8: 2, s18: 3 } },
-    { id: "roul_use", nom: "Roulement usé ou écaillé", w: { s6: 3, s5: 1, s8: 1, s4: 1, s18: 1 } },
+    { id: "roul_use", nom: "Roulement usé ou écaillé", w: { s6: 3, s4: 1, s8: 1 } },
     { id: "roul_mont", nom: "Roulement mal monté (serrage, portée)", w: { s12: 2, s8: 2, s6: 1, s4: 1 } },
-    { id: "usure", nom: "Usure des dentures du réducteur", w: { s9: 3, s10: 2, s11: 2 } },
+    { id: "usure", nom: "Usure des dentures du réducteur", w: { s9: 2, s10: 2, s11: 1, s21: 3 } },
     { id: "dent", nom: "Dent cassée ou ébréchée", w: { s7: 3, s10: 3, s9: 1 } },
     { id: "lub_red", nom: "Lubrification du réducteur insuffisante / huile dégradée", w: { s11: 3, s8: 1, s9: 1, s10: 1 } },
     { id: "align_eng", nom: "Mauvais alignement pignon / roue", w: { s19: 4, s20: 3, s2: 2, s9: 1, s12: 1 } },
@@ -500,7 +505,7 @@
       Object.keys(c.w).forEach(function (s) { if (c.w[s] > 0) max += c.w[s]; if (sel[s]) sc += c.w[s]; });
       return { id: c.id, nom: c.nom, score: Math.max(0, sc), pct: max ? Math.round(100 * Math.max(0, sc) / max) : 0, action: CAUSE_TXT[c.id] };
     }).filter(function (c) { return c.score > 0; });
-    out.sort(function (a, b) { return b.score - a.score || b.pct - a.pct; });
+    out.sort(function (a, b) { return b.pct - a.pct || b.score - a.score; });
     return out;
   }
 

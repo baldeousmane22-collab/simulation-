@@ -42,7 +42,7 @@
     return o;
   }
   var cfg = cleanCfg(readJson("av.cfg", null) || defaultCfg());
-  function saveCfg() { lsSet("av.cfg", JSON.stringify(cfg)); $("hdr-machine").textContent = cfg.nom || "Machine sans nom"; refreshMarkers(); }
+  function saveCfg() { if (typeof S !== "undefined" && S) S.cfgDirty = true; lsSet("av.cfg", JSON.stringify(cfg)); $("hdr-machine").textContent = cfg.nom || "Machine sans nom"; refreshMarkers(); }
 
   /* ---------- Graphique de spectre (zoom au pincement, déplacement, lecture au doigt) ---------- */
   function Plot(cv, readEl, opt) {
@@ -53,13 +53,14 @@
     cv.addEventListener("pointermove", function (e) { self.move(e); });
     cv.addEventListener("pointerup", function (e) { self.up(e); });
     cv.addEventListener("pointercancel", function (e) { delete self.pts[e.pointerId]; });
-    cv.addEventListener("wheel", function (e) { e.preventDefault(); var r = cv.getBoundingClientRect(); self.zoomAt(self.xToF(e.clientX - r.left), e.deltaY < 0 ? 0.8 : 1.25); }, { passive: false });
+    cv.addEventListener("wheel", function (e) { if (!self.arr || !self.view) return; e.preventDefault(); var r = cv.getBoundingClientRect(); self.zoomAt(self.xToF(e.clientX - r.left), e.deltaY < 0 ? 0.8 : 1.25); }, { passive: false });
   }
   Plot.prototype.M = { l: 46, r: 10, t: 10, b: 22 };
   Plot.prototype.set = function (arr, d, unit, db, defMax) {
     var full = (arr.length - 1) * d, reset = !this.view || Math.abs(full - this.full) > 1e-6 || this.unit !== unit;
     this.arr = arr; this.d = d; this.full = full; this.db = db; this.unit = unit;
-    if (reset) this.view = [0, Math.min(full, defMax || full)];
+    if (reset) { this.view = [0, Math.min(full, defMax || full)]; this.cur = null; }
+    if (this.cur && this.cur >= arr.length) this.cur = null;
     this.draw();
   };
   Plot.prototype.reset = function (defMax) { this.view = [0, Math.min(this.full, defMax || this.full)]; this.draw(); };
@@ -82,10 +83,10 @@
     this.pts[e.pointerId] = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
     var ids = Object.keys(this.pts);
     this.moved = false;
-    if (ids.length === 2) { var a = this.pts[ids[0]], b = this.pts[ids[1]]; this.pinch = { d: Math.abs(a.x - b.x) || 1, v: this.view.slice(), cx: (a.x + b.x) / 2 }; }
+    if (ids.length === 2 && this.view) { var a = this.pts[ids[0]], b = this.pts[ids[1]]; this.pinch = { d: Math.abs(a.x - b.x) || 1, v: this.view.slice(), cx: (a.x + b.x) / 2 }; }
   };
   Plot.prototype.move = function (e) {
-    var p = this.pts[e.pointerId]; if (!p || !this.arr) return;
+    var p = this.pts[e.pointerId]; if (!p || !this.arr || !this.view) return;
     var r = this.cv.getBoundingClientRect(), ids = Object.keys(this.pts), dx = e.clientX - p.x;
     if (ids.length >= 2 && this.pinch) {
       p.x = e.clientX; p.y = e.clientY;
@@ -275,7 +276,7 @@
     ACC.fs = fs;
     var have = (tEnd - ACC.t[0]) / 1000, Nw = AV.pow2floor(Math.min(fs * dur, fs * have));
     $("src-hint").textContent = "Capteur " + (ACC.native ? "natif" : "du navigateur") + " : " + fmt(fs, 0) + " échantillons/s → analyse jusqu'à " + fmt(fs / 2, 0) + " Hz." + (have < dur ? " Remplissage " + fmt(Math.min(100, have / dur * 100), 0) + " %…" : "");
-    if (Nw < 32) return null;
+    if (Nw < 128) { $("src-hint").textContent += " Collecte en cours…"; return null; }
     var axe = $("acc-axe").value, tt = ACC.t.slice(Math.max(0, n - Math.ceil(Nw * 1.3) - 4));
     var k0 = n - tt.length, sig = {};
     ["x", "y", "z"].forEach(function (a) { sig[a] = AV.resample(tt, ACC[a].slice(k0), fs, Nw); });
@@ -325,8 +326,12 @@
     try { bM = processMic(); } catch (e) { bM = null; }
     $("src-hint").textContent = "Mesure combinée : " + (MIC.ctx ? "micro " + fmt(MIC.ctx.sampleRate / 1000, 1) + " kHz" : "micro absent") + " + " + hA + ". Gardez le téléphone immobile sur le réducteur.";
     if (S.hold || (!bA && !bM)) return;
+    S.raw = { src: "red", bA: bA, bM: bM };
+    computeRed(bA, bM);
+  }
+  function computeRed(bA, bM) {
     var Ra = bA ? AV.analyse(bA.x, bA.fs, { calib: true, fLo: fLoIso() }) : null, Rm = null;
-    if (bM) { var b = envBand(); Rm = AV.analyse(bM.x, bM.fs, { calib: false, env: [b[0], Math.min(b[1], bM.fs / 2 * 0.95)] }); }
+    if (bM) Rm = AV.analyse(bM.x, bM.fs, { calib: false, env: bandFor(bM.fs) });
     var dA = Ra ? AV.diagnoseAuto(Ra, cfg) : null, R = Rm || Ra, D;
     if (Rm) {
       D = AV.diagnoseAuto(Rm, cfg, dA && dA.fMes ? { fMes: dA.fMes } : null);
@@ -359,13 +364,25 @@
   function tick() {
     if (!S.running) return;
     if (S.src === "red") return tickRed();
+    if (MIC.ctx && MIC.ctx.state === "suspended") try { MIC.ctx.resume(); } catch (e) { }
     var blk = null;
     try { blk = S.src === "acc" ? processAcc() : S.src === "mic" ? processMic() : processTest(); } catch (e) { blk = null; }
     if (!blk || S.hold) return;
-    var useEnv = blk.fs >= 4000;
-    var b = envBand(); if (useEnv && b[0] >= blk.fs / 2) b = [blk.fs * 0.1, blk.fs * 0.4];
-    var R = AV.analyse(blk.x, blk.fs, { calib: blk.calib, fLo: fLoIso(), env: useEnv ? [b[0], Math.min(b[1], blk.fs / 2 * 0.95)] : null });
-    R.src = S.src; R.time = Date.now(); R.axe = S.src === "acc" ? $("acc-axe").value : ""; R.test = S.src === "test" ? $("test-def").value : "";
+    blk.src = S.src; S.raw = blk;
+    computeBlk(blk);
+  }
+  function bandFor(fs) { var b = envBand(); if (b[0] >= fs / 2 * 0.8) b = [fs * 0.1, fs * 0.4]; return [b[0], Math.min(b[1], fs / 2 * 0.95)]; }
+  // recalcul de la dernière mesure (bande, machine ou défaut d'essai modifiés)
+  function recompute(newTest) {
+    var r = S.raw; if (!r) return;
+    if (r.src === "red") computeRed(r.bA, r.bM);
+    else { if (newTest && r.src === "test") { r = processTest(); r.src = "test"; S.raw = r; } computeBlk(r); }
+  }
+  function computeBlk(blk) {
+    var src = blk.src, useEnv = blk.fs >= 4000;
+    var b = bandFor(blk.fs);
+    var R = AV.analyse(blk.x, blk.fs, { calib: blk.calib, fLo: fLoIso(), env: useEnv ? b : null });
+    R.src = src; R.time = Date.now(); R.axe = src === "acc" ? $("acc-axe").value : ""; R.test = src === "test" ? $("test-def").value : "";
     S.last = R; S.lastX = blk.x;
     S.diag = AV.diagnoseAuto(R, cfg);
     showResult(R);
@@ -821,6 +838,7 @@
     curView = v;
     Array.prototype.forEach.call(document.querySelectorAll(".view"), function (s) { s.classList.toggle("on", s.id === "v-" + v); });
     Array.prototype.forEach.call(document.querySelectorAll("nav.tabs button"), function (b) { b.classList.toggle("on", b.dataset.v === v); if (b.dataset.v === v) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+    if (v !== "freq" && S.cfgDirty) { S.cfgDirty = false; recompute(false); }
     if (v === "freq") renderFreq(); else if (v === "diag") renderDiag(); else if (v === "hist") renderHist();
     else if (v === "mesure") { pSpec.draw(); pEnv.draw(); if (S.last) drawWave($("cv-wave"), S.lastX, S.last.fs); }
     window.scrollTo(0, 0);
@@ -833,8 +851,8 @@
   $("btn-diag").addEventListener("click", function () { go("diag"); });
   $("btn-save").addEventListener("click", openSave);
   $("spec-unit").addEventListener("change", function () { if (S.last) showResult(S.last); });
-  $("env-band").addEventListener("change", function () { if (S.hold && S.lastX && S.last) { S.hold = false; tick(); S.hold = true; } });
-  $("test-def").addEventListener("change", function () { if (S.running && S.hold) { S.hold = false; tick(); S.hold = true; } });
+  $("env-band").addEventListener("change", function () { recompute(false); });
+  $("test-def").addEventListener("change", function () { if (S.raw && S.raw.src === "test") recompute(true); });
   Array.prototype.forEach.call(document.querySelectorAll("[data-z]"), function (b) {
     b.addEventListener("click", function () { var p = b.dataset.z === "spec" ? pSpec : pEnv; if (b.dataset.k === "in") p.zoomBtn(0.6); else if (b.dataset.k === "out") p.zoomBtn(1.6); else p.reset(p.full); });
   });
