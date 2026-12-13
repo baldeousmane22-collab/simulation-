@@ -474,6 +474,7 @@ réglables (exagérés à l'écran), manque de graisse, usure et température. O
 
 - **Lien web** : https://baldeousmane22-collab.github.io/simulation-/variateur-vitesse/
 - **APK Android** : https://github.com/baldeousmane22-collab/simulation-/releases/download/variateur-vitesse/VariateurVitesse.apk
+- **Cours Word** : https://baldeousmane22-collab.github.io/simulation-/variateur-vitesse/cours/Cours-variateur-de-vitesse.docx (version PDF : même lien en `.pdf`)
 - Dossier séparé : `variateur-vitesse/` (appli seule) ; sources dans `src/` (`bash src/build.sh`), projet Android dans `apk/`.
 
 Variateur 7,5 kW (réseau 400 V) et moteur asynchrone 7,5 kW – 400 V Δ – 4 pôles – 1455 tr/min entraînant un ventilateur
