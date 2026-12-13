@@ -71,6 +71,7 @@ p,li{font-size:13.5px;line-height:1.45}ul,ol{padding-left:20px;margin:4px 0}
   <div id="outils">
    <button id="bRep" title="Repères">①</button>
    <button id="bFlux" title="Flux d'énergie" class="on">⚡</button>
+   <button id="bSon" title="Son" class="on">🔊</button>
    <button id="bCentre" title="Recentrer la vue">⌖</button>
   </div>
  </div>
@@ -83,6 +84,8 @@ p,li{font-size:13.5px;line-height:1.45}ul,ol{padding-left:20px;margin:4px 0}
    <div class="rang" id="vues">
     <button class="btn on" data-v="ensemble">Ensemble</button><button class="btn" data-v="variateur">Variateur ouvert</button><button class="btn" data-v="moteur">Moteur en coupe</button><button class="btn" data-v="champ">Champ tournant</button>
    </div>
+   <h3>Alimentation et sécurité</h3>
+   <div class="rang"><button class="btn vert on" id="bSec">Sectionneur Q1 : FERMÉ (I)</button><button class="btn rouge" id="bAU">🛑 Arrêt d'urgence</button></div>
    <h3>Commande</h3>
    <div class="rang">
     <button class="btn vert" id="bAv">▶ Marche avant</button><button class="btn" id="bAr">◀ Marche arrière</button><button class="btn rouge on" id="bStop">■ Arrêt</button>
@@ -92,7 +95,8 @@ p,li{font-size:13.5px;line-height:1.45}ul,ol{padding-left:20px;margin:4px 0}
    <div class="mes">
     <div>Fréquence sortie<b id="mF">–</b></div><div>Vitesse moteur<b id="mN">–</b></div><div>Glissement<b id="mG">–</b></div>
     <div>Tension moteur<b id="mU">–</b></div><div>Courant<b id="mI">–</b></div><div>Couple<b id="mC">–</b></div>
-    <div>Bus continu<b id="mDC">–</b></div><div>Puissance réseau<b id="mP">–</b></div><div>Échauffement mot.<b id="mT">–</b></div>
+    <div>Bus continu<b id="mDC">–</b></div><div>Puissance réseau<b id="mP">–</b></div><div>État therm. moteur<b id="mT">–</b></div>
+    <div>Temp. radiateur<b id="mTv">–</b></div><div>Cos φ moteur<b id="mCos">–</b></div><div>Énergie consommée<b id="mW">–</b></div>
    </div>
    <div class="rang">
     <button class="btn on" id="gOsc">Oscilloscope</button><button class="btn" id="gCN">Couple / vitesse</button><button class="btn" id="gDC">Bus continu</button>
@@ -102,7 +106,7 @@ p,li{font-size:13.5px;line-height:1.45}ul,ol{padding-left:20px;margin:4px 0}
     <button class="btn" id="bLent">🐢 Rotation au ralenti</button><button class="btn" id="bPause">⏸ Pause</button><button class="btn" id="bReset">↺ Réarmer</button>
    </div>
    <div class="msg" id="msg"></div>
-   <p class="note">1 doigt : tourner · 2 doigts : zoomer / déplacer · toucher une pièce : son nom et son rôle. La rotation affichée est ralentie (÷ 8, ou ÷ 100 au ralenti) pour rester visible ; les mesures sont en temps réel.</p>
+   <p class="note">1 doigt : tourner · 2 doigts : zoomer / déplacer · toucher une pièce : son nom et son rôle. Les boutons de la boîte à boutons, l'arrêt d'urgence et la poignée du sectionneur se manœuvrent aussi en 3D. La rotation affichée est ralentie (÷ 8, ou ÷ 100 au ralenti) pour rester visible ; les mesures sont en temps réel.</p>
   </div>
   <div class="page" id="pReg">
    <h3>Machine entraînée</h3>
@@ -117,6 +121,9 @@ p,li{font-size:13.5px;line-height:1.45}ul,ol{padding-left:20px;margin:4px 0}
    <h3>Freinage</h3>
    <div class="rang"><button class="btn on" id="bAdapt">Adaptation de rampe : OUI</button><button class="btn" id="bRes">Résistance de freinage : NON</button></div>
    <p class="note">Adaptation de rampe : si le bus continu monte trop pendant le ralentissement, le variateur arrête de baisser la fréquence (la décélération s'allonge toute seule).</p>
+   <h3>Protection thermique du moteur</h3>
+   <div class="rang"><button class="btn" id="bTh">Échauffement</button></div>
+   <p class="note">Le variateur calcule l'échauffement du moteur à partir du courant (image thermique I²t). 100 % = échauffement en marche nominale ; défaut OLF à 115 %. Un moteur ventilé par son propre arbre refroidit mal à basse vitesse.</p>
    <h3>Loi de commande U/f</h3>
    <canvas id="uf" width="640" height="240" style="width:100%;height:150px;background:#101316;border-radius:8px;border:1px solid var(--bd)"></canvas>
    <p class="note">400 V / 50 Hz = 8 V/Hz. Au-dessus de 50 Hz la tension plafonne : le flux et le couple maximal baissent (défluxage).</p>

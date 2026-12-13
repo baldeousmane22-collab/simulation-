@@ -482,4 +482,8 @@ IGBT, carte, radiateur, ventilateur), **Moteur en coupe** (stator, bobinage, rot
 à 60·f/p, rotor qui glisse). Marche avant / arrière, consigne 0–60 Hz, rampes, loi U/f, défluxage, limitation de courant,
 freinage en génératrice (adaptation de rampe, résistance de freinage), flux d'énergie animé, afficheur du variateur,
 oscilloscope (tension MLI et courant), courbes couple-vitesse, tension du bus continu. Pannes provoquées avec codes
-(ObF, OCF, OLF, PHF, OHF), causes et remèdes ; onglets **Schéma**, **Pièces** (21 repères), **Plaque**, **Cours** (mise en service, sécurité) et **Quiz**.
+(ObF, OCF, OLF, PHF, OHF, USF), causes et remèdes ; onglets **Schéma**, **Pièces** (24 repères), **Plaque**, **Cours** (mise en service, sécurité) et **Quiz**.
+Version réaliste : armoire électrique avec **sectionneur Q1** (cadenassable), **boîte à boutons** locale avec **arrêt d'urgence**
+(roue libre, réarmement), ventilateur dans sa **volute**, convoyeur sur châssis, plaque signalétique du moteur et couplage triangle
+dans la boîte à bornes, **décharge du bus continu** (voyant CHARGE, ~5 min), sous-tension réseau (USF), reprise à la volée,
+thermique moteur en temps accéléré ou réel, température du radiateur, cos φ, compteur d'énergie, bruit du moteur et de la MLI.

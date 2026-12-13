@@ -20,7 +20,10 @@ export const PIECES = [
   { n: 18, id: 'arbre', nom: 'Arbre et roulements', mat: 'Acier C45 / roulements 6308-2Z', role: 'Transmettent le couple à la charge. Les roulements guident le rotor dans les flasques.' },
   { n: 19, id: 'ventMot', nom: 'Ventilateur et capot du moteur', mat: 'Polyamide / tôle', role: 'Calé sur l\'arbre : son débit diminue avec la vitesse. En dessous de ≈ 25 Hz à couple nominal, prévoir une ventilation forcée.' },
   { n: 20, id: 'accoupl', nom: 'Accouplement élastique', mat: 'Moyeux acier + croisillon élastomère', role: 'Transmet le couple et absorbe les petits défauts d\'alignement et les à-coups.' },
-  { n: 21, id: 'charge', nom: 'Machine entraînée', mat: 'Ventilateur centrifuge ou tambour de convoyeur', role: 'Ventilateur : couple ∝ vitesse² (grosse économie d\'énergie à vitesse réduite). Convoyeur : couple constant.' }
+  { n: 21, id: 'charge', nom: 'Machine entraînée', mat: 'Ventilateur centrifuge ou tambour de convoyeur', role: 'Ventilateur : couple ∝ vitesse² (grosse économie d\'énergie à vitesse réduite). Convoyeur : couple constant.' },
+  { n: 22, id: 'sectionneur', nom: 'Interrupteur-sectionneur à fusibles Q1', mat: '3 pôles, fusibles rapides, poignée cadenassable', role: 'Coupe et isole le variateur du réseau. Cadenassé en position O pour la consignation. Attention : après ouverture, le bus continu reste chargé plusieurs minutes.' },
+  { n: 23, id: 'commande', nom: 'Boîte à boutons locale', mat: 'Marche AV (vert), Marche AR (noir), Arrêt (rouge), potentiomètre, arrêt d\'urgence', role: 'Commande de proximité, reliée aux borniers de commande du variateur. L\'arrêt d\'urgence coupe la marche (STO) : le moteur s\'arrête en roue libre. Touchez les boutons en 3D.' },
+  { n: 24, id: 'armoire', nom: 'Armoire électrique', mat: 'Tôle d\'acier RAL 7035, IP54, plaque de montage galvanisée', role: 'Protège le matériel. Ventilée par une grille avec filtre (à nettoyer). On ne l\'ouvre qu\'après consignation.' },
 ];
 
 export const PLAQUE_HTML = `
@@ -111,6 +114,8 @@ export const COURS_HTML = `
 <h3>6. Sécurité</h3>
 <ul><li>Consignation : sectionneur ouvert, cadenassé, <b>attendre 10 à 15 min</b> (décharge des condensateurs).</li>
 <li>Vérifier au multimètre que la tension du bus continu (bornes PA/+ et PC/−) est &lt; 50 V avant de toucher.</li>
+<li>Le voyant <b>CHARGE</b> de la carte reste allumé tant que le bus est chargé : utile, mais on ne s'y fie jamais seul, on mesure.</li>
+<li>L'<b>arrêt d'urgence</b> coupe la marche (STO), il ne met pas le variateur hors tension : pour intervenir, il faut ouvrir et cadenasser Q1.</li>
 <li>« Variateur à l'arrêt » ne veut pas dire « hors tension » : les bornes U V W restent dangereuses.</li>
 <li>Ne jamais faire d'essai d'isolement (mégohmmètre) avec le variateur branché : débrancher le câble moteur.</li></ul>
 <h3>7. Mise en service, pas à pas</h3>
@@ -125,6 +130,7 @@ export const PANNES = [
   { code: 'OCF', nom: 'Surintensité', sympt: 'Défaut immédiat au démarrage ou en marche.', cause: 'Court-circuit ou défaut d\'isolement du câble ou du moteur, rampe trop courte, moteur bloqué.', sol: 'Débrancher le câble moteur, mesurer l\'isolement du moteur et du câble au mégohmmètre (variateur débranché !), vérifier la mécanique.' },
   { code: 'OLF', nom: 'Surcharge moteur', sympt: 'Défaut après un moment de marche, moteur chaud.', cause: 'Courant supérieur à I<sub>N</sub> trop longtemps : charge trop forte, frottements, roulement, réglage I<sub>N</sub> trop bas.', sol: 'Mesurer le courant, vérifier la charge et la mécanique, contrôler le réglage du courant moteur. Laisser refroidir.' },
   { code: 'PHF', nom: 'Perte d\'une phase réseau', sympt: 'Défaut au démarrage ou en charge.', cause: 'Fusible fondu, contact desserré, câble d\'alimentation coupé.', sol: 'Contrôler les 3 tensions L1-L2, L2-L3, L1-L3, les fusibles et les serrages.' },
+  { code: 'USF', nom: 'Sous-tension réseau', sympt: 'Défaut à la coupure du réseau ou sur une baisse de tension.', cause: 'Sectionneur ouvert, coupure ou chute de tension du réseau, fusibles.', sol: 'Contrôler la tension réseau et les fusibles. Le défaut s\'efface seul au retour de la tension.' },
   { code: 'OHF', nom: 'Surchauffe du variateur', sympt: 'Défaut après un long fonctionnement.', cause: 'Ventilateur bloqué, radiateur encrassé, armoire trop chaude ou mal ventilée.', sol: 'Nettoyer le radiateur, changer le ventilateur, ventiler l\'armoire. Laisser refroidir avant de réarmer.' }
 ];
 

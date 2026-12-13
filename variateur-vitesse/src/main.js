@@ -66,7 +66,9 @@ const BASE = {
   sol: { color: 0x44484c, metalness: 0, roughness: 0.95 },
   roue: { color: 0x7a8088, metalness: 0.7, roughness: 0.4 },
   bande: { color: 0x1d1e20, metalness: 0, roughness: 0.9 },
-  minerai: { color: 0x7a4b32, metalness: 0, roughness: 0.95 }
+  minerai: { color: 0x7a4b32, metalness: 0, roughness: 0.95 },
+  armoire: { color: 0xc6c9c4, metalness: 0.25, roughness: 0.55 },
+  rougeP: { color: 0xb3262b, metalness: 0.1, roughness: 0.5 }
 };
 const matsCoupe = [], matsPiece = {}, cache = {};
 function M(id, cle, coupable = false) {
@@ -132,6 +134,19 @@ for (let i = 0; i < 24; i++) {
 // anneau de levage
 maille(gCar, new T.TorusGeometry(0.16, 0.05, 8, 20), M('carcasse', 'acier'), -1.5, AY + 1.6, 0);
 
+// plaque signalétique
+(function () {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 300; const x = c.getContext('2d');
+  x.fillStyle = '#c9ccce'; x.fillRect(0, 0, 512, 300); x.strokeStyle = '#555'; x.lineWidth = 6; x.strokeRect(6, 6, 500, 288);
+  x.fillStyle = '#1a1a1a'; x.font = 'bold 34px sans-serif'; x.fillText('3 ~ Mot.   132M   IE3', 24, 52);
+  x.font = '28px sans-serif';
+  ['7,5 kW        50 Hz', '400 V Δ  /  690 V Y', '15,2 A  /  8,8 A', '1455 min⁻¹    cos φ 0,84', 'IP 55   Isol. F   S1'].forEach((t, i) => x.fillText(t, 24, 100 + i * 42));
+  const tx = new T.CanvasTexture(c); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4;
+  const m = new T.Mesh(new T.PlaneGeometry(0.85, 0.5), new T.MeshStandardMaterial({ map: tx, metalness: 0.5, roughness: 0.45 }));
+  m.material.side = T.DoubleSide; matsCoupe.push(m.material);
+  m.position.set(-0.75, AY + 0.25, 1.5); m.userData.plaque = true; gCar.add(m); cliquables.push(m);
+})();
+
 // stator : culasse + 36 dents (chaque dent a sa propre couleur pour le champ tournant)
 const gSta = piece('stator', moteur, [XC + 1.0, AY + 1.05, -0.25], 'mot');
 maille(gSta, anneauX(1.0, 1.2, 2.2), M('stator', 'toles', true), XC, AY, 0);
@@ -152,7 +167,16 @@ for (let i = 0; i < NE; i++) { const a = (i + 0.5) / NE * TAU; radial(gBob, new 
 const gBoi = piece('boite', moteur, [XC, AY + 1.95, 0.5]);
 const mBoi = M('boite', 'peinture', true);
 maille(gBoi, new T.BoxGeometry(0.95, 0.5, 0.95), mBoi, XC, AY + 1.5, 0);
-maille(gBoi, new T.BoxGeometry(1.0, 0.07, 1.0), mBoi, XC, AY + 1.78, 0);
+const couvBoite = maille(gBoi, new T.BoxGeometry(1.0, 0.07, 1.0), mBoi, XC, AY + 1.78, 0);
+// 6 bornes (U1 V1 W1 / W2 U2 V2) et 3 barrettes verticales = couplage triangle (Δ) pour 400 V
+(function () {
+  const mB = M('boite', 'cuivre'), mI = M('boite', 'plastique');
+  maille(gBoi, new T.BoxGeometry(0.8, 0.06, 0.5), mI, XC, AY + 1.3, -0.24);
+  [-0.25, 0, 0.25].forEach(dx => {
+    [-0.11, -0.37].forEach(z => maille(gBoi, cylY(0.04, 0.16, 12), M('boite', 'acier'), XC + dx, AY + 1.39, z));
+    maille(gBoi, new T.BoxGeometry(0.09, 0.025, 0.36), mB, XC + dx, AY + 1.36, -0.24);
+  });
+})();
 maille(gBoi, cylY(0.13, 0.2).rotateX(Math.PI / 2), M('boite', 'plastique', true), XC, AY + 1.5, 0.56);
 
 // pièces tournantes du moteur
@@ -202,16 +226,28 @@ const gPal = piece('charge', chargeG, [4.1, AY + 0.9, 0.7]);
   maille(gPal, new T.BoxGeometry(0.5, AY - 0.85, 0.8), M('charge', 'peinture'), x, (AY - 0.85) / 2 + 0.85, 0);
   maille(gPal, cylX(0.5, 0.5), M('charge', 'peinture'), x, AY, 0);
 });
-// ventilateur centrifuge (roue ouverte, volute retirée)
+// ventilateur centrifuge : roue à aubes inclinées vers l'arrière dans une volute (ouïe d'aspiration côté +X)
 const vent = new T.Group(); charge.add(vent);
-const gRoue = piece('charge', vent, [5.6, AY + 1.6, 1.2]);
+const gRoue = piece('charge', vent, [5.7, AY + 2.2, 1.6]);
 const mRoue = M('charge', 'roue');
-maille(gRoue, cylX(1.9, 0.08, 64), mRoue, 5.35, 0, 0);
-maille(gRoue, cylX(0.38, 0.5), mRoue, 5.45, 0, 0);
-for (let i = 0; i < 10; i++) radial(gRoue, new T.BoxGeometry(0.7, 1.25, 0.06), mRoue, 5.74, 1.2, i / 10 * TAU).rotation.x += 0.45;
-maille(gRoue, anneauX(0.9, 1.9, 0.06), mRoue, 6.12, 0, 0);
-const garde = new T.Mesh(new T.TorusGeometry(2.05, 0.05, 8, 64), new T.MeshStandardMaterial(BASE.marqueur));
-garde.rotation.y = Math.PI / 2; garde.position.set(5.75, AY, 0); chargeG.add(garde);
+maille(gRoue, cylX(1.5, 0.08, 64), mRoue, 5.3, 0, 0);
+maille(gRoue, cylX(0.36, 0.5), mRoue, 5.45, 0, 0);
+for (let i = 0; i < 10; i++) radial(gRoue, new T.BoxGeometry(0.62, 1.0, 0.05), mRoue, 5.65, 0.95, i / 10 * TAU).rotation.x += 0.45;
+maille(gRoue, anneauX(0.78, 1.5, 0.05), mRoue, 5.98, 0, 0);
+const volute = new T.Group(); chargeG.add(volute); volute.userData.id = 'charge';
+(function () {
+  const sh = new T.Shape(), N = 96;
+  for (let i = 0; i <= N; i++) { const th = i / N * TAU, r = 1.65 + 0.6 * th / TAU, ph = Math.PI - th; const px = r * Math.cos(ph), py = r * Math.sin(ph); if (i) sh.lineTo(px, py); else sh.moveTo(px, py); }
+  sh.lineTo(-2.25, 3.0); sh.lineTo(-1.65, 3.0); sh.closePath();
+  const oeil = new T.Path(); oeil.absarc(0, 0, 0.82, 0, TAU, true); sh.holes.push(oeil);
+  const g = new T.ExtrudeGeometry(sh, { depth: 1.0, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1, curveSegments: 48 });
+  g.translate(0, 0, -0.5); g.rotateY(Math.PI / 2);
+  const mV = M('charge', 'peinture');
+  maille(volute, g, mV, 5.62, AY, 0);
+  maille(volute, anneauX(0.82, 1.0, 0.3), mV, 6.25, AY, 0);                       // pavillon d'aspiration
+  maille(volute, new T.BoxGeometry(1.25, 0.1, 0.9), mV, 5.62, AY + 3.05, 1.95);     // bride de refoulement
+  maille(volute, new T.BoxGeometry(1.3, 0.12, 1.6), M('charge', 'chassis'), 5.62, 0.06, 0);   // socle
+})();
 // convoyeur : tambour + bande + minerai
 const conv = new T.Group(); chargeG.add(conv);
 const tambour = new T.Group(); charge.add(tambour);
@@ -229,16 +265,44 @@ for (let i = 0; i < 9; i++) {
   m.castShadow = true; conv.add(m); tasseaux.push({ m, z0: -i * 0.9, x: 5.4 + ((i * 37) % 7 - 3) * 0.15 });
 }
 const tete = new T.Mesh(cylX(1.0, 1.9, 40), M('charge', 'caoutchouc')); tete.position.set(5.4, AY, -8); conv.add(tete);
+(function () {   // longerons, pieds et rouleaux porteurs
+  const mC = new T.MeshStandardMaterial(BASE.chassis), add = (geo, x, y, z) => { const m = new T.Mesh(geo, mC); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; conv.add(m); };
+  [-1.15, 1.15].forEach(dx => {
+    add(new T.BoxGeometry(0.1, 0.35, 7.0), 5.4 + dx, AY, -4.3);
+    [-1.6, -4.3, -7.0].forEach(z => add(new T.BoxGeometry(0.15, AY, 0.15), 5.4 + dx, AY / 2, z));
+  });
+  for (let z = -1.6; z > -7.5; z -= 1.35) add(cylX(0.13, 1.9, 16), 5.4, AY + 0.88, z);
+})();
 
 // ======================= VARIATEUR =======================
 const VX = -7.5, VY = 3.6;
 const armoire = new T.Group(); scene.add(armoire);
-// platine de montage + pieds
-const mPlat = new T.MeshStandardMaterial({ color: 0x8a9096, metalness: 0.4, roughness: 0.6 });
-[[VX, 3.4, -1.15, 3.6, 6.8, 0.08], [VX - 1.7, 3.4, -1.0, 0.15, 6.8, 0.3], [VX + 1.7, 3.4, -1.0, 0.15, 6.8, 0.3]].forEach(v => {
-  const m = new T.Mesh(new T.BoxGeometry(v[3], v[4], v[5]), mPlat); m.position.set(v[0], v[1], v[2]); m.castShadow = m.receiveShadow = true; armoire.add(m);
-});
-const gVar = piece('caisson', armoire, [VX - 1.1, VY + 1.6, 0.6]);
+// armoire électrique (tôle RAL 7035, porte ouverte) + plaque de montage galvanisée
+const gArm = piece('armoire', armoire, [VX + 2.5, 6.9, 1.1]);
+const mArm = M('armoire', 'armoire'), mPlat = new T.MeshStandardMaterial({ color: 0x9fa6ab, metalness: 0.7, roughness: 0.4 });
+const AX0 = VX - 2.75, AX1 = VX + 2.75, AZ0 = -1.35, AZ1 = 1.2, AB = 0.45, AH = 7.45;
+maille(gArm, new T.BoxGeometry(5.5, AH - AB, 0.06), mArm, VX, (AB + AH) / 2, AZ0);
+[AX0, AX1].forEach(x => maille(gArm, new T.BoxGeometry(0.06, AH - AB, AZ1 - AZ0), mArm, x, (AB + AH) / 2, (AZ0 + AZ1) / 2));
+maille(gArm, new T.BoxGeometry(5.5, 0.06, AZ1 - AZ0), mArm, VX, AH, (AZ0 + AZ1) / 2);
+maille(gArm, new T.BoxGeometry(5.5, 0.06, AZ1 - AZ0), mArm, VX, AB, (AZ0 + AZ1) / 2);
+[[AX0 + 0.2, AZ0 + 0.2], [AX1 - 0.2, AZ0 + 0.2], [AX0 + 0.2, AZ1 - 0.2], [AX1 - 0.2, AZ1 - 0.2]].forEach(([x, z]) => maille(gArm, new T.BoxGeometry(0.35, AB, 0.35), M('armoire', 'sombre'), x, AB / 2, z));
+const plaqueM = new T.Mesh(new T.BoxGeometry(5.2, AH - AB - 0.3, 0.05), mPlat); plaqueM.position.set(VX, (AB + AH) / 2, AZ0 + 0.1); plaqueM.receiveShadow = true; armoire.add(plaqueM);
+const porte = new T.Group(); porte.position.set(AX0, 0, AZ1); porte.rotation.y = -1.95; gArm.add(porte);
+maille(porte, new T.BoxGeometry(5.5, AH - AB, 0.06), mArm, 2.75, (AB + AH) / 2, 0.03);
+maille(porte, new T.BoxGeometry(1.1, 1.1, 0.05), M('armoire', 'plastique'), 3.9, 2.0, 0.08);            // grille + filtre
+maille(porte, new T.BoxGeometry(0.12, 0.6, 0.12), M('armoire', 'plastique'), 5.2, 4.0, 0.1);            // poignée
+maille(porte, new T.BoxGeometry(0.9, 0.55, 0.02), new T.MeshStandardMaterial({ color: 0xf2c200, roughness: 0.6 }), 2.75, 5.9, 0.07);   // pictogramme danger
+// interrupteur-sectionneur à fusibles Q1
+const SX = VX - 1.85, SY = VY + 0.8;
+const gSec = piece('sectionneur', armoire, [SX - 0.45, SY + 0.75, -0.3]);
+maille(gSec, new T.BoxGeometry(0.75, 1.3, 0.6), M('sectionneur', 'plastique'), SX, SY, -0.95);
+maille(gSec, new T.BoxGeometry(0.5, 0.5, 0.04), new T.MeshStandardMaterial({ color: 0xf2c200, roughness: 0.5 }), SX, SY + 0.25, -0.63);
+const poignee = new T.Group(); poignee.position.set(SX, SY + 0.25, -0.58); gSec.add(poignee);
+maille(poignee, cylY(0.12, 0.08, 20).rotateX(Math.PI / 2), M('sectionneur', 'rougeP'), 0, 0, 0.02);
+maille(poignee, new T.BoxGeometry(0.1, 0.45, 0.1), M('sectionneur', 'rougeP'), 0, 0, 0.09);
+poignee.children.forEach(m => m.userData.action = 'secteur');
+for (let i = 0; i < 3; i++) maille(gSec, new T.BoxGeometry(0.16, 0.36, 0.08), M('sectionneur', 'sombre'), SX - 0.22 + i * 0.22, SY - 0.35, -0.62);
+const gVar = piece('caisson', armoire, [VX + 1.15, VY + 1.75, 0.6]);
 const mBoit = M('caisson', 'capot');
 maille(gVar, new T.BoxGeometry(2.2, 3.6, 0.08), mBoit, VX, VY, -1.04);          // fond
 [-1.1, 1.1].forEach(x => maille(gVar, new T.BoxGeometry(0.06, 3.6, 1.8), mBoit, VX + x, VY, -0.15));
@@ -287,6 +351,7 @@ const gCarte = piece('carte', armoire, [VX + 0.55, VY + 1.05, 0.25], 'var');
 maille(gCarte, new T.BoxGeometry(0.95, 1.05, 0.03), M('carte', 'pcb'), VX + 0.5, VY + 0.6, 0.3);
 [[0.35, 0.8, 0.28, 0.28], [0.65, 0.75, 0.16, 0.2], [0.4, 0.45, 0.2, 0.12], [0.7, 0.4, 0.12, 0.12]].forEach(v => maille(gCarte, new T.BoxGeometry(v[2], v[3], 0.04), M('carte', 'puce'), VX + v[0], VY + v[1], 0.33));
 maille(gCarte, new T.BoxGeometry(0.8, 0.12, 0.1), M('carte', 'cableGris'), VX + 0.5, VY + 0.13, 0.33);
+const ledCharge = new T.Mesh(new T.SphereGeometry(0.035, 12, 8), new T.MeshBasicMaterial({ color: 0x330c0c })); ledCharge.position.set(VX + 0.15, VY + 1.0, 0.33); gCarte.add(ledCharge);
 const gVv = piece('ventVar', armoire, [VX + 0.5, VY + 1.75, -0.2], 'var');
 maille(gVv, new T.BoxGeometry(0.7, 0.12, 0.7), M('ventVar', 'plastique'), VX, VY + 1.62, -0.6);
 const heliceVar = new T.Group(); heliceVar.position.set(VX, VY + 1.53, -0.6); gVv.add(heliceVar);
@@ -298,32 +363,55 @@ for (let i = 0; i < 3; i++) {
   maille(gBU, new T.BoxGeometry(0.18, 0.28, 0.3), M('cableMot', 'plastique'), VX + 0.4 + i * 0.22, VY - 1.5, 0.05);
 }
 // résistance de freinage
-const gRes = piece('resistance', armoire, [VX + 0.6, VY + 2.6, 0], null);
+const RY = AH + 0.42, RZ = -0.3;
+const gRes = piece('resistance', armoire, [VX + 0.9, RY + 0.4, 0.2], null);
 const mRes = new T.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.6, roughness: 0.45 });
 matsPiece.resistance = [mRes];
-maille(gRes, new T.BoxGeometry(1.5, 0.35, 0.35), mRes, VX, VY + 2.45, -0.8);
-for (let i = 0; i < 10; i++) maille(gRes, new T.BoxGeometry(0.03, 0.55, 0.55), mRes, VX - 0.68 + i * 0.15, VY + 2.45, -0.8);
+maille(gRes, new T.BoxGeometry(1.5, 0.35, 0.35), mRes, VX, RY, RZ);
+for (let i = 0; i < 10; i++) maille(gRes, new T.BoxGeometry(0.03, 0.55, 0.55), mRes, VX - 0.68 + i * 0.15, RY, RZ);
+[-0.6, 0.6].forEach(dx => maille(gRes, new T.BoxGeometry(0.1, 0.2, 0.5), mRes, VX + dx, RY - 0.25, RZ));
 
 // câbles
 const mCab = new T.MeshStandardMaterial(BASE.cable);
 const P = (x, y, z) => new T.Vector3(x, y, z);
-const courbeRes = new T.CatmullRomCurve3([P(VX - 0.63, 0.05, -0.9), P(VX - 0.63, 0.6, -0.3), P(VX - 0.63, VY - 2.3, 0.05), P(VX - 0.63, VY - 1.65, 0.05)]);
+const courbeRes = new T.CatmullRomCurve3([P(SX, 0.03, -0.95), P(SX, 0.5, -0.8), P(SX, SY - 1.1, -0.85), P(SX, SY - 0.66, -0.9)]);
+const courbeRes2 = new T.CatmullRomCurve3([P(SX + 0.15, SY - 0.66, -0.8), P(VX - 1.45, SY - 1.2, -0.4), P(VX - 1.4, VY - 1.95, 0.05), P(VX - 1.0, VY - 2.25, 0.05), P(VX - 0.63, VY - 2.1, 0.05), P(VX - 0.63, VY - 1.65, 0.05)], false, 'centripetal');
 const courbeMot = new T.CatmullRomCurve3([P(VX + 0.62, VY - 1.65, 0.05), P(VX + 0.62, VY - 2.3, 0.1), P(VX + 0.8, 0.4, 0.6), P(-4.5, 0.12, 1.9), P(-1.0, 0.12, 1.9), P(XC, 1.2, 1.4), P(XC, AY + 1.5, 0.95), P(XC, AY + 1.5, 0.62)], false, 'centripetal');
-const courbeFr = new T.CatmullRomCurve3([P(VX - 0.1, VY + 1.85, -0.3), P(VX - 0.1, VY + 2.15, -0.5), P(VX - 0.3, VY + 2.3, -0.8)]);
-const gCR = piece('reseau', armoire, [VX - 1.3, 1.4, 0.2]);
+const courbeFr = new T.CatmullRomCurve3([P(VX - 0.1, VY + 1.85, -0.3), P(VX - 0.1, VY + 2.4, -0.4), P(VX - 0.1, AH - 0.2, -0.35), P(VX - 0.1, RY - 0.2, RZ)]);
+const gCR = piece('reseau', armoire, [SX + 0.3, 1.2, -0.6]);
 maille(gCR, new T.TubeGeometry(courbeRes, 40, 0.09, 10), M('reseau', 'cableGris'));
+maille(gCR, new T.TubeGeometry(courbeRes2, 50, 0.08, 10), M('reseau', 'cableGris'));
 const gCM = piece('cableMot', armoire, [-3.5, 0.55, 2.1]);
 maille(gCM, new T.TubeGeometry(courbeMot, 120, 0.1, 10), M('cableMot', 'cable', true));
 maille(gRes, new T.TubeGeometry(courbeFr, 16, 0.05, 8), mCab);
+
+// ---------- boîte à boutons locale (sur poteau, près du moteur) ----------
+const BX = -2.3, BZ = 3.0, BYc = 3.3;
+const gCmd = piece('commande', scene, [BX - 0.65, BYc + 0.8, BZ + 0.3]);
+maille(gCmd, new T.BoxGeometry(0.14, BYc, 0.14), M('commande', 'chassis'), BX, BYc / 2, BZ - 0.32);
+maille(gCmd, new T.BoxGeometry(0.4, 0.06, 0.4), M('commande', 'chassis'), BX, 0.03, BZ - 0.32);
+maille(gCmd, new T.BoxGeometry(0.95, 1.4, 0.45), M('commande', 'armoire'), BX, BYc, BZ);
+function bouton(col, x, y, act, r = 0.1, ep = 0.1) {
+  const m = maille(gCmd, cylY(r, ep, 24).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: col, roughness: 0.45 }), BX + x, BYc + y, BZ + 0.225 + ep / 2);
+  m.userData.action = act; return m;
+}
+bouton(0x2e9e4f, -0.28, 0.48, 'marche'); bouton(0x2b2d31, 0, 0.48, 'arriere'); bouton(0xc0392b, 0.28, 0.48, 'arret');
+const potar = new T.Group(); potar.position.set(BX, BYc + 0.08, BZ + 0.25); gCmd.add(potar);
+maille(potar, cylY(0.11, 0.1, 24).rotateX(Math.PI / 2), M('commande', 'plastique'), 0, 0, 0.05);
+maille(potar, new T.BoxGeometry(0.025, 0.1, 0.02), new T.MeshBasicMaterial({ color: 0xffffff }), 0, 0.06, 0.11);
+maille(gCmd, cylY(0.24, 0.02, 32).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: 0xf2c200, roughness: 0.5 }), BX, BYc - 0.38, BZ + 0.235);
+const auBtn = bouton(0xd02a1e, 0, -0.38, 'au', 0.17, 0.16);
+const courbeCde = new T.CatmullRomCurve3([P(BX, BYc - 0.7, BZ - 0.1), P(BX, 0.1, BZ - 0.15), P(-4.6, 0.06, 2.35), P(VX + 1.6, 0.06, 0.9), P(VX + 1.6, 0.7, 0.5), P(VX + 0.6, VY - 2.1, 0.3), P(VX + 0.5, VY - 1.85, 0.3)], false, 'centripetal');
+maille(gCmd, new T.TubeGeometry(courbeCde, 100, 0.035, 8), M('commande', 'cableGris'));
 
 // ---------- flux d'énergie (billes) ----------
 function chemin(pts) {
   const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + pts[i].distanceTo(pts[i - 1]));
   return { pts, L, tot: L[L.length - 1], at(u, v) { const d = u * this.tot; let i = 1; while (i < this.L.length - 1 && this.L[i] < d) i++; const k = (d - this.L[i - 1]) / Math.max(1e-6, this.L[i] - this.L[i - 1]); return v.lerpVectors(this.pts[i - 1], this.pts[i], Math.min(1, Math.max(0, k))); } };
 }
-const cheminA = chemin([...courbeRes.getPoints(30), P(VX - 0.63, VY - 1.35, 0.05), P(VX - 0.55, VY - 0.55, -0.25), P(VX - 0.55, VY - 0.13, -0.15), P(VX - 0.55, VY + 0.5, -0.0)]);
+const cheminA = chemin([...courbeRes.getPoints(24), ...courbeRes2.getPoints(30), P(VX - 0.63, VY - 1.35, 0.05), P(VX - 0.55, VY - 0.55, -0.25), P(VX - 0.55, VY - 0.13, -0.15), P(VX - 0.55, VY + 0.5, -0.0)]);
 const cheminB = chemin([P(VX - 0.55, VY + 0.5, -0.0), P(VX - 0.3, VY + 0.0, -0.15), P(VX + 0.45, VY + 0.0, -0.15), P(VX + 0.45, VY - 0.55, -0.25), P(VX + 0.62, VY - 1.35, 0.05), ...courbeMot.getPoints(90)]);
-const cheminC = chemin([P(VX - 0.55, VY + 0.5, -0.0), P(VX - 0.1, VY + 1.2, -0.2), ...courbeFr.getPoints(10), P(VX + 0.4, VY + 2.45, -0.8)]);
+const cheminC = chemin([P(VX - 0.55, VY + 0.5, -0.0), P(VX - 0.1, VY + 1.2, -0.2), ...courbeFr.getPoints(12), P(VX + 0.5, RY, RZ)]);
 function billes(n, col) {
   const g = new T.InstancedMesh(new T.SphereGeometry(0.1, 10, 8), new T.MeshBasicMaterial({ color: col, toneMapped: false }), n);
   g.frustumCulled = false; scene.add(g); return { g, n, u: 0 };
@@ -341,13 +429,15 @@ function majFlux(f, ch, dt, sens, vis) {
 // ======================= MODÈLE PHYSIQUE =======================
 const MOT = { PN: 7500, nN: 1455, IN: 15.2, p: 2, fN: 50, UN: 400 };
 MOT.CN = MOT.PN / (MOT.nN * Math.PI / 30);          // ≈ 49,2 N·m
-const DNK = 243;                                     // glissement (tr/min) au couple maximal
-const CBUS = 2.0e-3, R_FREIN = 40, U_RED = 540;
+const DNK = 243;
+const IM = 0.54, IA = 0.84;                          // courant magnétisant et actif (en I_N) : cos φ nominal = 0,84 comme la plaque                                     // glissement (tr/min) au couple maximal
+const CBUS = 2.0e-3, R_FREIN = 40, R_EQ = 45000, U_RED = 540;
 const s = {
   run: false, dir: 1, fRef: 50, f: 0, out: false, w: 0, n: 0, C: 0, Cr: 0, I: 0, U: 0, phi: 1,
   Udc: U_RED, E: 0.5 * CBUS * U_RED * U_RED, Pres: 0, Pinv: 0, Pch: 0, chop: false, th: 0, Tv: 35,
   fault: null, limI: false, tenu: false, charge: 'vent', ch: 1.0, acc: 5, dec: 5, adapt: true, res: false,
-  panne: { cc: false, phase: false, vent: false }, tPh: 0, t: 0
+  panne: { cc: false, phase: false, vent: false }, tPh: 0, t: 0,
+  secteur: true, au: false, cosphi: 0, Wh: 0, eteint: false, prech: false, tauTh: 60
 };
 function J() { return 0.045 + (s.charge === 'vent' ? 1.6 : 0.5); }
 function coupleCharge(n) {
@@ -366,9 +456,10 @@ function defaut(code) {
 }
 function pas(h) {
   s.t += h;
+  if (s.au && (s.out || s.run)) { s.out = false; s.run = false; s.f = 0; }   // arrêt d'urgence : suppression sûre du couple (STO)
   // --- rampe de fréquence ---
   const fT = s.run ? s.dir * s.fRef : 0;
-  if (s.run && !s.out && !s.fault) {                       // démarrage (reprise à la volée si le moteur tourne encore)
+  if (s.run && !s.out && !s.fault && !s.au && !s.eteint) {                       // démarrage (reprise à la volée si le moteur tourne encore)
     if (s.panne.cc) { defaut('OCF'); return; }
     s.out = true; s.f = s.n * MOT.p / 60;
   }
@@ -389,7 +480,8 @@ function pas(h) {
     const Clim = 1.55 * MOT.CN * r.phi;
     s.limI = Math.abs(r.C) > Clim;
     s.C = Math.max(-Clim, Math.min(Clim, r.C));
-    const im = 0.4 * r.phi, ia = 0.917 * (s.C / MOT.CN) / r.phi;
+    const im = IM * r.phi, ia = IA * (s.C / MOT.CN) / r.phi;
+    s.cosphi = Math.abs(ia) / Math.hypot(im, ia);
     s.I = MOT.IN * Math.sqrt(im * im + ia * ia);
     const Ub = 400 * Math.min(1, Math.abs(s.f) / 50) + 12 * Math.max(0, 1 - Math.abs(s.f) / 25);
     s.U = Math.min(400, Ub);
@@ -404,25 +496,37 @@ function pas(h) {
   // --- puissances et bus continu ---
   const Pm = s.C * s.w;
   const pertesMot = s.out ? 0.045 * MOT.PN * (s.I / MOT.IN) ** 2 + 0.02 * MOT.PN * Math.min(1, Math.abs(s.f) / 50) : 0;
-  const pertesVar = s.out ? 0.02 * MOT.PN * (s.I / MOT.IN) + 60 : 60;
+  const veille = s.Udc > 250 ? 60 : 0;                      // alimentation à découpage de la carte
+  const pertesVar = s.out ? 0.02 * MOT.PN * (s.I / MOT.IN) + veille : veille;
   s.Pinv = Pm + pertesMot + pertesVar;                      // puissance prise sur le bus (négative = renvoyée)
-  s.E -= s.Pinv * h;
-  s.Udc = Math.sqrt(Math.max(1, 2 * s.E / CBUS));
+  s.E = Math.max(0, s.E - (s.Pinv + s.Udc * s.Udc / R_EQ) * h);   // R_EQ : résistances d'équilibrage (décharge lente)
+  s.Udc = Math.sqrt(2 * s.E / CBUS);
   if (s.res && s.out) { if (s.Udc > 760) s.chop = true; else if (s.Udc < 730) s.chop = false; } else s.chop = false;
   s.Pch = s.chop ? s.Udc * s.Udc / R_FREIN : 0;
-  s.E -= s.Pch * h;
-  const U0 = (s.panne.phase ? 515 : U_RED) - 0.0012 * Math.max(0, s.Pinv);
-  s.Udc = Math.sqrt(Math.max(1, 2 * s.E / CBUS));
-  if (s.Udc <= U0) { s.Pres = s.Pinv + s.Pch; s.Udc = U0; s.E = 0.5 * CBUS * U0 * U0; }
-  else s.Pres = 60;
-  s.Pres = Math.max(60, s.Pres);
+  s.E = Math.max(0, s.E - s.Pch * h);
+  s.Udc = Math.sqrt(2 * s.E / CBUS);
+  if (s.secteur) {
+    const U0 = (s.panne.phase ? 515 : U_RED) - 0.0012 * Math.max(0, s.Pinv);
+    if (s.prech) {                                           // précharge des condensateurs par résistance
+      const u = Math.min(U0, s.Udc + 400 * h); s.E = 0.5 * CBUS * u * u; s.Udc = u; s.Pres = 1500;
+      if (u >= U0 - 0.5) s.prech = false;
+    } else if (s.Udc <= U0) { s.Pres = s.Pinv + s.Pch; s.Udc = U0; s.E = 0.5 * CBUS * U0 * U0; }
+    else s.Pres = 60;
+    s.Pres = Math.max(60, s.Pres);
+  } else s.Pres = 0;
+  s.Wh += s.Pres * h / 3600;
   if (s.Udc > 820) defaut('ObF');
+  // --- sous-tension / mise hors tension ---
+  s.eteint = s.Udc < 250;
+  if (s.eteint) { s.fault = null; s.out = false; s.run = false; s.f = 0; s.C = 0; s.I = 0; s.U = 0; }
+  else if (s.Udc < 380 && !s.prech) defaut('USF');
+  if (s.fault === 'USF' && s.Udc > 430) s.fault = null;      // réarmement automatique au retour du réseau
   // --- perte de phase réseau ---
   if (s.panne.phase && s.out && s.Pinv > 600) { s.tPh += h; if (s.tPh > 0.8) defaut('PHF'); } else s.tPh = Math.max(0, s.tPh - h);
   // --- échauffement moteur (constante de temps raccourcie pour la démonstration) ---
   const refroid = 0.35 + 0.65 * Math.min(1, Math.abs(s.n) / MOT.nN);
   const cible = (s.I / MOT.IN) ** 2 / refroid;
-  s.th += (cible - s.th) * h / 60;
+  s.th += (cible - s.th) * h / s.tauTh;
   if (s.th > 1.15) defaut('OLF');
   // --- température du variateur ---
   const cibleT = 35 + (s.out ? 22 * (0.3 + s.I / MOT.IN) : 0) * (s.panne.vent ? 3.2 : 1);
@@ -434,8 +538,8 @@ function simuler(dt) { const N = Math.max(1, Math.round(dt / 0.001)); for (let i
 // ======================= CAMÉRA ET GESTES =======================
 const cam = { az: 0.5, el: 0.3, d: 22, c: new T.Vector3(-2, 2.6, 0) }, cible = { az: 0.6, el: 0.28, d: 30, c: new T.Vector3(-2, 2.6, 0) };
 const VUES = {
-  ensemble: { az: 0.5, el: 0.3, d: 22, c: [-0.8, 2.6, -0.5], large: 1 },
-  variateur: { az: 0.18, el: 0.12, d: 10.5, c: [VX, VY + 0.3, 0] },
+  ensemble: { az: 0.5, el: 0.3, d: 24, c: [-1.2, 3.0, -0.5], large: 1 },
+  variateur: { az: 0.22, el: 0.14, d: 11.5, c: [VX - 0.5, VY + 0.4, 0] },
   moteur: { az: 0.2, el: 0.22, d: 12, c: [-0.3, AY + 0.1, 0] },
   champ: { az: Math.PI / 2 - 0.12, el: 0.08, d: 7.5, c: [-0.3, AY, 0] }
 };
@@ -495,6 +599,8 @@ function toucher(x, y) {
   for (const h of rayon.intersectObjects(cliquables, false)) {
     if (!visibleVrai(h.object)) continue;
     if (matsCoupe.includes(h.object.material) && coupe(h.point)) continue;
+    if (h.object.userData.action) { actionBouton(h.object.userData.action); return; }
+    if (h.object.userData.plaque) { ouvrirOnglet('pPlaque'); choisir('carcasse'); return; }
     let o = h.object; while (o && !o.userData.id) o = o.parent;
     if (o) { choisir(o.userData.id); return; }
   }
@@ -530,7 +636,7 @@ function majReperes() {
     if (ok && z === 'var') ok = vueAct === 'variateur';
     if (ok && z === 'mot') ok = vueAct === 'moteur' || vueAct === 'champ';
     if (ok && vueAct === 'champ' && !['stator', 'bobinage', 'rotor', 'arbre', 'carcasse'].includes(r.id)) ok = false;
-    if (ok && vueAct === 'variateur' && r.p.ancre.x > -4) ok = false;
+    if (ok && vueAct === 'variateur' && (r.p.ancre.x > -4 || r.id === 'armoire')) ok = false;
     if (ok && vueAct === 'moteur' && r.p.ancre.x < -4) ok = false;
     if (ok) { vp.copy(r.p.ancre).project(camera); ok = vp.z < 1 && Math.abs(vp.x) < 1.05 && Math.abs(vp.y) < 1.05; }
     r.d.style.display = ok ? 'flex' : 'none';
@@ -548,6 +654,8 @@ function appliquerVue(v) {
   vueAct = v;
   document.querySelectorAll('#vues .btn').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   capot.visible = v !== 'variateur';
+  couvBoite.visible = v !== 'moteur';
+  gCmd.visible = v !== 'moteur' && v !== 'champ';
   const pl = v === 'moteur' ? [planZ] : v === 'champ' ? [planX] : [];
   matsCoupe.forEach(m => { m.clippingPlanes = pl; m.needsUpdate = true; });
   chargeG.visible = v !== 'champ';
@@ -564,9 +672,30 @@ function majBoutons() {
   $('#bStop').classList.toggle('on', !s.run);
 }
 function marche(d) {
+  if (s.eteint) { message('a', 'Variateur hors tension : fermez d\'abord le sectionneur Q1.'); bloqueMsg = 3; return; }
+  if (s.au) { message('a', '<b>Arrêt d\'urgence enclenché.</b> Déverrouillez le coup de poing avant de redémarrer.'); bloqueMsg = 3; return; }
   if (s.fault) { message('a', `<b>Variateur en défaut ${s.fault}</b> : il refuse de démarrer. Supprimez la cause puis appuyez sur « Réarmer ».`); bloqueMsg = 3; return; }
   s.run = true; s.dir = d; majBoutons();
 }
+function majAlim() {
+  $('#bSec').classList.toggle('on', s.secteur); $('#bSec').textContent = s.secteur ? 'Sectionneur Q1 : FERMÉ (I)' : 'Sectionneur Q1 : OUVERT (O)';
+  $('#bAU').classList.toggle('on', s.au); $('#bAU').textContent = s.au ? '🛑 AU enclenché — déverrouiller' : '🛑 Arrêt d\'urgence';
+  poignee.rotation.z = s.secteur ? 0 : -Math.PI / 2;
+  auBtn.position.z = BZ + 0.305 - (s.au ? 0.07 : 0);
+}
+function basculerSecteur() {
+  s.secteur = !s.secteur;
+  if (s.secteur && s.Udc < U_RED - 20) s.prech = true;
+  majAlim(); bloqueMsg = 0;
+}
+function basculerAU() { s.au = !s.au; if (s.au) s.run = false; majAlim(); majBoutons(); bloqueMsg = 0; }
+function actionBouton(a) {
+  if (a === 'marche') marche(1); else if (a === 'arriere') marche(-1);
+  else if (a === 'arret') { s.run = false; majBoutons(); }
+  else if (a === 'au') basculerAU(); else if (a === 'secteur') basculerSecteur();
+}
+$('#bSec').onclick = basculerSecteur;
+$('#bAU').onclick = basculerAU;
 $('#bAv').onclick = () => marche(1);
 $('#bAr').onclick = () => marche(-1);
 $('#bStop').onclick = () => { s.run = false; majBoutons(); };
@@ -582,7 +711,7 @@ function reArmer() {
 }
 document.querySelectorAll('#charges .btn').forEach(b => b.onclick = () => {
   s.charge = b.dataset.c; document.querySelectorAll('#charges .btn').forEach(x => x.classList.toggle('on', x === b));
-  vent.visible = garde.visible = s.charge === 'vent'; tambour.visible = conv.visible = s.charge === 'conv';
+  vent.visible = volute.visible = s.charge === 'vent'; tambour.visible = conv.visible = s.charge === 'conv';
 });
 $('#sCh').oninput = e => { s.ch = +e.target.value / 100; $('#vCh').textContent = e.target.value + ' %'; };
 $('#sAcc').oninput = e => { s.acc = +e.target.value; $('#vAcc').textContent = s.acc + ' s'; };
@@ -597,11 +726,14 @@ $('#bRes').onclick = () => { s.res = !s.res; majFrein(); };
 function regler(id, v) { const e = $(id); e.value = v; e.oninput({ target: e }); }
 
 // ---------- onglets et pages ----------
-document.querySelectorAll('#onglets button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('#onglets button').forEach(x => x.classList.toggle('on', x === b));
-  document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === b.dataset.p));
-  if (b.dataset.p === 'pReg') dessinerUf();
-});
+function ouvrirOnglet(id) {
+  document.querySelectorAll('#onglets button').forEach(x => x.classList.toggle('on', x.dataset.p === id));
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('on', p.id === id));
+  if (id === 'pReg') dessinerUf();
+}
+document.querySelectorAll('#onglets button').forEach(b => b.onclick = () => ouvrirOnglet(b.dataset.p));
+function majTh() { $('#bTh').textContent = s.tauTh < 100 ? 'Échauffement : accéléré ×20 (τ = 1 min)' : 'Échauffement : temps réel (τ = 20 min)'; $('#bTh').classList.toggle('on', s.tauTh < 100); }
+$('#bTh').onclick = () => { s.tauTh = s.tauTh < 100 ? 1200 : 60; majTh(); };
 $('#pSchema').innerHTML = SCHEMA_HTML;
 $('#pPlaque').innerHTML = PLAQUE_HTML;
 $('#pCours').innerHTML = COURS_HTML;
@@ -636,7 +768,7 @@ $('#pOLF').onclick = () => {
 $('#pOCF').onclick = () => { s.panne.cc = !s.panne.cc; majPannesBtns(); if (s.panne.cc && s.out) defaut('OCF'); pMsg(s.panne.cc ? 'Défaut d\'isolement sur le câble moteur. Donnez un ordre de marche.' : 'Câble moteur réparé.'); };
 $('#pPHF').onclick = () => { s.panne.phase = !s.panne.phase; majPannesBtns(); pMsg(s.panne.phase ? 'Le fusible de la phase L2 est fondu. Démarrez le moteur en charge.' : 'Fusible remplacé.'); };
 $('#pOHF').onclick = () => { s.panne.vent = !s.panne.vent; majPannesBtns(); pMsg(s.panne.vent ? 'Le ventilateur du variateur est bloqué. Faites tourner le moteur en charge et surveillez l\'afficheur.' : 'Ventilateur débloqué.'); };
-$('#pRep').onclick = () => { s.panne = { cc: false, phase: false, vent: false }; s.adapt = true; majFrein(); regler('#sDec', 5); majPannesBtns(); pMsg('Pannes réparées, décélération remise à 5 s, adaptation de rampe activée. Pensez à <b>Réarmer</b> si un défaut est affiché (et à attendre le refroidissement).'); };
+$('#pRep').onclick = () => { s.panne = { cc: false, phase: false, vent: false }; s.adapt = true; if (s.au) basculerAU(); if (!s.secteur) basculerSecteur(); majFrein(); regler('#sDec', 5); majPannesBtns(); pMsg('Pannes réparées, décélération remise à 5 s, adaptation de rampe activée. Pensez à <b>Réarmer</b> si un défaut est affiché (et à attendre le refroidissement).'); };
 // quiz
 (function () {
   const z = $('#pQuiz'); let bon = 0, fait = 0;
@@ -669,7 +801,7 @@ function dessinerOsc() {
     const f = Math.abs(s.f), y0 = h * 0.5;
     if (!s.out || f < 0.2) { texte(c, 'Onduleur à l\'arrêt : pas de tension de sortie', w / 2, y0 - 8, '#9aa4ad', 'center'); texte(c, 'Bus continu : ' + Math.round(s.Udc) + ' V', w / 2, y0 + 24, '#9aa4ad', 'center'); return; }
     const per = 2, mf = 15, m = Math.min(1.15, s.U / (0.612 * s.Udc)), kU = h * 0.42 / 820, Ipk = s.I * Math.SQRT2, kI = h * 0.4 / 40;
-    const phi = Math.atan2(0.917 * (s.C / MOT.CN) / s.phi, 0.4 * s.phi) - Math.PI / 2;  // retard du courant (≈ −φ)
+    const phi = Math.atan2(IA * (s.C / MOT.CN) / s.phi, IM * s.phi) - Math.PI / 2;  // retard du courant (≈ −φ)
     const ref = th => Math.sin(th) + Math.sin(3 * th) / 6;
     const tri = x => { const u = (x / TAU * mf) % 1; return u < 0.5 ? 4 * u - 1 : 3 - 4 * u; };
     c.strokeStyle = '#f0a330'; c.lineWidth = 2; c.beginPath();
@@ -741,6 +873,8 @@ let bloqueMsg = 0;
 function message(cl, t) { const m = $('#msg'); m.className = 'msg' + (cl ? ' ' + cl : ''); m.innerHTML = t; }
 const NOMS_DEF = Object.fromEntries(PANNES.map(p => [p.code, p]));
 function etatTexte() {
+  if (s.eteint) return ['def', 'HORS TENSION'];
+  if (s.au) return ['def', 'ARRÊT D\'URGENCE'];
   if (s.fault) return ['def', 'DÉFAUT ' + s.fault];
   if (!s.out) return ['', 'ARRÊT'];
   if (!s.run) return ['bloque', 'RALENTIT'];
@@ -760,11 +894,17 @@ function afficher() {
   $('#mDC').textContent = Math.round(s.Udc) + ' V';
   $('#mP').textContent = (s.Pres / 1000).toFixed(2) + ' kW';
   $('#mT').textContent = Math.round(s.th * 100) + ' %';
+  $('#mTv').textContent = Math.round(s.Tv) + ' °C'; $('#mTv').style.color = s.Tv > 75 ? '#e5484d' : '';
+  $('#mCos').textContent = s.out ? s.cosphi.toFixed(2) : '–';
+  $('#mW').textContent = (s.Wh / 1000).toFixed(3) + ' kWh';
   $('#mDC').style.color = s.Udc > 700 ? '#e5484d' : '';
   $('#mT').style.color = s.th > 0.95 ? '#e5484d' : '';
   const [cl, tx] = etatTexte(), e = $('#etat'); e.className = cl; e.textContent = tx;
   // explication
   if (bloqueMsg > 0) { bloqueMsg -= 0.15; }
+  else if (s.eteint) message(s.Udc > 50 ? 'a' : '', s.Udc > 50 ? `<b>Afficheur éteint, mais DANGER :</b> le bus continu est encore à <b>${Math.round(s.Udc)} V</b>. Les condensateurs se déchargent lentement dans leurs résistances. Attendre (en vrai : 10 à 15 min, voir l'étiquette du variateur), puis vérifier l'absence de tension.` : `Bus continu à ${Math.round(s.Udc)} V (&lt; 50 V). Avant d'intervenir : cadenasser Q1, vérifier l'absence de tension au VAT/multimètre (entre + et − du bus, et sur L1 L2 L3, U V W).`);
+  else if (s.au) message('a', `<b>Arrêt d'urgence enclenché.</b> L'ordre de marche est coupé (suppression sûre du couple, STO) : le moteur s'arrête en roue libre${Math.abs(s.n) > 5 ? ' (' + Math.round(Math.abs(s.n)) + ' tr/min)' : ''}. Le variateur reste sous tension ! Pour repartir : supprimer la cause, déverrouiller le coup de poing, redonner un ordre de marche.`);
+  else if (!s.secteur) message('a', `<b>Sectionneur Q1 ouvert :</b> le réseau est coupé, mais le bus continu garde sa charge : ${Math.round(s.Udc)} V. ${s.fault === 'USF' ? 'Le variateur s\'est mis en sous-tension (USF).' : 'L\'afficheur reste allumé tant que la tension le permet.'}`);
   else if (s.fault) { const d = NOMS_DEF[s.fault]; message('a', `<b>Défaut ${s.fault} — ${d.nom}.</b> Le variateur a coupé l'onduleur : le moteur s'arrête en roue libre.<br><i>Cause probable :</i> ${d.cause}<br><i>Remède :</i> ${d.sol}`); }
   else if (!s.out && !s.run) message('', 'Variateur prêt. Le bus continu est chargé à ≈ 540 V par le redresseur. Réglez la consigne puis appuyez sur « Marche ».');
   else if (s.chop) message('a', `<b>Freinage sur résistance.</b> Le moteur fonctionne en génératrice : l'énergie remonte dans le bus continu (${Math.round(s.Udc)} V), le hacheur l'envoie dans la résistance (${(s.Pch / 1000).toFixed(1)} kW de chaleur).`);
@@ -773,6 +913,7 @@ function afficher() {
   else if (Math.abs(f) > 50.5) message('w', `<b>Défluxage</b> : au-dessus de 50 Hz la tension reste à 400 V, le flux baisse (${Math.round(s.phi * 100)} %) et le couple maximal aussi. Vitesse ${Math.round(Math.abs(s.n))} tr/min.`);
   else if (s.out && Math.abs(f) < 30 && s.I > 0.8 * MOT.IN) message('w', `Basse vitesse avec un courant élevé : le ventilateur du moteur (calé sur l'arbre) souffle peu. Surveillez l'échauffement (${Math.round(s.th * 100)} %).`);
   else if (s.out) message('', `f = ${Math.abs(f).toFixed(1)} Hz → ns = 60 × ${Math.abs(f).toFixed(1)} / 2 = <b>${Math.round(Math.abs(ns))} tr/min</b>. Le rotor tourne à ${Math.round(Math.abs(s.n))} tr/min : glissement ${g.toFixed(1)} %. Loi U/f : U = ${Math.round(s.U)} V.${s.charge === 'vent' ? ` Puissance réseau ${(s.Pres / 1000).toFixed(2)} kW (ventilateur : P ∝ n³).` : ''}`);
+  if (vueAct === 'variateur' && s.Udc > 50 && !bloqueMsg) $('#msg').innerHTML += `<br><span class="code">⚠ Dans la réalité, on n'ouvre jamais le capot sous tension : consigner Q1 et attendre la décharge du bus (${Math.round(s.Udc)} V).</span>`;
   dessinerEcran();
   if ($('#pReg').classList.contains('on')) dessinerUf();
 }
@@ -780,9 +921,12 @@ let clign = 0;
 function dessinerEcran() {
   const c = ecranX; clign++;
   c.fillStyle = '#0b1a12'; c.fillRect(0, 0, 256, 128);
+  ledCharge.material.color.setHex(s.Udc > 50 ? 0xff3020 : 0x330c0c);
+  if (s.eteint) { c.fillStyle = '#050706'; c.fillRect(0, 0, 256, 128); ecranT.needsUpdate = true; ledRun.material.color.setHex(0x113311); ledDef.material.color.setHex(0x331111); return; }
   c.fillStyle = s.fault ? (clign % 4 < 2 ? '#ff6b5a' : '#6b2a24') : '#7dffb0';
   c.font = 'bold 50px monospace'; c.textAlign = 'center';
-  if (s.fault) { c.fillText(s.fault, 128, 62); c.font = 'bold 18px monospace'; c.fillText('DÉFAUT', 128, 100); }
+  if (s.au && !s.fault) { c.fillText('StO', 128, 62); c.font = 'bold 18px monospace'; c.fillText('ARRÊT URGENCE', 128, 100); }
+  else if (s.fault) { c.fillText(s.fault, 128, 62); c.font = 'bold 18px monospace'; c.fillText('DÉFAUT', 128, 100); }
   else if (!s.out) { c.fillText('rdY', 128, 62); c.font = '18px monospace'; c.fillText('PRÊT  ' + Math.round(s.Udc) + ' V', 128, 100); }
   else {
     c.fillText(Math.abs(s.f).toFixed(1), 118, 60); c.font = 'bold 22px monospace'; c.fillText('Hz', 226, 60);
@@ -809,6 +953,7 @@ function animer(dt) {
     const b = Math.cos(MOT.p * (d.a + angC)) * intens;
     d.m.emissive.copy(b > 0 ? cN : cS).multiplyScalar(Math.abs(b) * 1.6);
   });
+  potar.rotation.z = 2.4 - s.fRef / 60 * 4.8;
   // ventilateur du variateur
   if (s.out && !s.panne.vent) angV += dt * (lente ? 1 : 14);
   heliceVar.rotation.y = angV;
@@ -825,6 +970,41 @@ function animer(dt) {
   fluxB.g.material.color.setHex(s.Pinv >= 0 ? 0xf0c040 : 0x50e080);
 }
 
+// ======================= SON (ronflement magnétique, sifflement du découpage, souffle d'air) =======================
+let audio = null, sonOn = true;
+function initSon() {
+  if (audio || !sonOn) return;
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  try {
+    const ctx = new AC(), master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+    const hum = ctx.createOscillator(); hum.type = 'sawtooth'; hum.frequency.value = 100;
+    const humF = ctx.createBiquadFilter(); humF.type = 'lowpass'; humF.frequency.value = 350;
+    const humG = ctx.createGain(); humG.gain.value = 0; hum.connect(humF).connect(humG).connect(master); hum.start();
+    const pwm = ctx.createOscillator(); pwm.type = 'sine'; pwm.frequency.value = 4000;
+    const pwmG = ctx.createGain(); pwmG.gain.value = 0; pwm.connect(pwmG).connect(master); pwm.start();
+    const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const bruit = ctx.createBufferSource(); bruit.buffer = buf; bruit.loop = true;
+    const nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.Q.value = 0.6;
+    const nG = ctx.createGain(); nG.gain.value = 0; bruit.connect(nf).connect(nG).connect(master); bruit.start();
+    audio = { ctx, master, hum, humG, pwmG, nf, nG };
+  } catch (e) { audio = null; }
+}
+function majSon() {
+  if (!audio) return;
+  const t = audio.ctx.currentTime, k = 0.12, f = Math.abs(s.f), r = Math.abs(s.n) / 1500;
+  if (audio.ctx.state === 'suspended' && sonOn && !document.hidden) audio.ctx.resume();
+  audio.master.gain.setTargetAtTime(sonOn && !pause ? 0.6 : 0, t, 0.08);
+  audio.hum.frequency.setTargetAtTime(Math.max(10, 2 * f), t, k);
+  audio.humG.gain.setTargetAtTime(s.out ? 0.05 * (0.4 + 0.6 * s.I / MOT.IN) : 0, t, k);
+  audio.pwmG.gain.setTargetAtTime(s.out ? 0.006 : 0, t, k);
+  audio.nf.frequency.setTargetAtTime(180 + 900 * r, t, k);
+  audio.nG.gain.setTargetAtTime(Math.min(0.5, r * r * (s.charge === 'vent' ? 0.45 : 0.25)) + (s.out && !s.panne.vent ? 0.02 : 0), t, k);
+}
+document.addEventListener('pointerdown', initSon, { passive: true });
+document.addEventListener('visibilitychange', () => { if (audio) { if (document.hidden) audio.ctx.suspend(); else if (sonOn) audio.ctx.resume(); } });
+$('#bSon').onclick = () => { sonOn = !sonOn; $('#bSon').classList.toggle('on', sonOn); $('#bSon').textContent = sonOn ? '🔊' : '🔇'; initSon(); majSon(); };
+
 // ======================= BOUCLE =======================
 function taille() {
   const w = vue.clientWidth, h = vue.clientHeight;
@@ -833,7 +1013,7 @@ function taille() {
 }
 new ResizeObserver(taille).observe(vue); taille();
 document.querySelector('#charges [data-c="vent"]').onclick();
-majFrein(); majBoutons(); appliquerVue('ensemble');
+majFrein(); majBoutons(); majAlim(); majTh(); appliquerVue('ensemble');
 Object.assign(cam, { az: cible.az, el: cible.el, d: cible.d }); cam.c.copy(cible.c);
 let tPrec = performance.now(), tAff = 0, tHist = 0;
 function boucle(t) {
@@ -843,7 +1023,7 @@ function boucle(t) {
     tHist += dt; if (tHist > 0.1) { tHist = 0; hist.push({ u: s.Udc, n: Math.abs(s.n), f: Math.abs(s.f) }); if (hist.length > 200) hist.shift(); }
   }
   majCam(dt); renderer.render(scene, camera); majReperes();
-  if (t - tAff > 150) { afficher(); dessinerOsc(); tAff = t; }
+  if (t - tAff > 150) { afficher(); dessinerOsc(); majSon(); tAff = t; }
   requestAnimationFrame(boucle);
 }
 requestAnimationFrame(boucle);
@@ -851,3 +1031,4 @@ window.__s = s;
 window.__sim = sec => { for (let i = 0; i < sec * 50; i++) simuler(0.02); };
 window.__vue = appliquerVue;
 window.__pique = (x, y) => { toucher(x, y); return choisie; };
+window.__ecran = o => { const v = ({ au: auBtn, poignee })[o].getWorldPosition(new T.Vector3()).project(camera), r = canvas.getBoundingClientRect(); return [r.left + (v.x * 0.5 + 0.5) * r.width, r.top + (-v.y * 0.5 + 0.5) * r.height]; };

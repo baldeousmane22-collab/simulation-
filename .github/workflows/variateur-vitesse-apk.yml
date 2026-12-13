@@ -150,6 +150,7 @@ jobs:
             **Installation** : téléchargez `VariateurVitesse.apk` sur le téléphone, ouvrez-le,
             puis autorisez l'installation depuis cette source si Android le demande.
             L'appli fonctionne hors connexion : variateur et moteur 7,5 kW en 3D, variateur ouvert, moteur en coupe,
-            champ tournant, oscilloscope MLI, courbes couple-vitesse, rampes, freinage, pannes (ObF, OCF, OLF, PHF, OHF), cours et quiz.
+            champ tournant, armoire avec sectionneur Q1, boîte à boutons et arrêt d'urgence, volute du ventilateur,
+            oscilloscope MLI, courbes couple-vitesse, rampes, freinage, décharge du bus, pannes (ObF, OCF, OLF, PHF, OHF, USF), son, cours et quiz.
 
             Version web : https://baldeousmane22-collab.github.io/simulation-/variateur-vitesse/
