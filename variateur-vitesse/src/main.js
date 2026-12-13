@@ -699,7 +699,7 @@ $('#bAU').onclick = basculerAU;
 $('#bAv').onclick = () => marche(1);
 $('#bAr').onclick = () => marche(-1);
 $('#bStop').onclick = () => { s.run = false; majBoutons(); };
-$('#sF').oninput = e => { s.fRef = +e.target.value; $('#vF').textContent = s.fRef + ' Hz → ' + Math.round(60 * s.fRef / MOT.p) + ' tr/min'; };
+$('#sF').oninput = e => { s.fRef = +e.target.value; $('#vF').textContent = s.fRef + ' Hz → nₛ = ' + Math.round(60 * s.fRef / MOT.p) + ' tr/min'; };
 $('#bLent').onclick = () => { lente = !lente; $('#bLent').classList.toggle('on', lente); };
 $('#bPause').onclick = () => { pause = !pause; $('#bPause').classList.toggle('on', pause); $('#bPause').textContent = pause ? '▶ Reprendre' : '⏸ Pause'; };
 $('#bReset').onclick = reArmer;

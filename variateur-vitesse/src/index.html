@@ -90,7 +90,7 @@ p,li{font-size:13.5px;line-height:1.45}ul,ol{padding-left:20px;margin:4px 0}
    <div class="rang">
     <button class="btn vert" id="bAv">▶ Marche avant</button><button class="btn" id="bAr">◀ Marche arrière</button><button class="btn rouge on" id="bStop">■ Arrêt</button>
    </div>
-   <label class="cur">Consigne de fréquence (potentiomètre) : <b id="vF">50 Hz → 1500 tr/min</b></label>
+   <label class="cur">Consigne de fréquence (potentiomètre) : <b id="vF">50 Hz → nₛ = 1500 tr/min</b></label><div class="note" style="font-size:12px;opacity:.75;margin:2px 0 4px">nₛ = vitesse du champ (60 × f / p). Le moteur tourne un peu moins vite (glissement) : voir « Vitesse moteur ».</div>
    <input type="range" id="sF" min="0" max="60" step="1" value="50">
    <div class="mes">
     <div>Fréquence sortie<b id="mF">–</b></div><div>Vitesse moteur<b id="mN">–</b></div><div>Glissement<b id="mG">–</b></div>
