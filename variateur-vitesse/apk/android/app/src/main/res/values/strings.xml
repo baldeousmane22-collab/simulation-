@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Variateur de vitesse</string>
+    <string name="title_activity_main">Variateur de vitesse</string>
+    <string name="package_name">fr.formation.variateur</string>
+    <string name="custom_url_scheme">fr.formation.variateur</string>
+</resources>

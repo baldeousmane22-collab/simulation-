@@ -1,0 +1,8 @@
+{
+  "appId": "fr.formation.variateur",
+  "appName": "Variateur de vitesse",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#15181b"
+  }
+}

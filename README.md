@@ -469,3 +469,17 @@ Physique de torsion à deux inerties avec raideur progressive (6 000 N·m pour 0
 blocage de la machine et rupture de la grille, courbe du couple sur 0,5 s, ralenti ×10. Désalignement angulaire / parallèle et écartement
 réglables (exagérés à l'écran), manque de graisse, usure et température. Onglet **Montage** en 9 étapes animées
 (joints, moyeux, cale d'épaisseur, comparateur, graissage, pose des segments, fermeture du carter). Onglets **Pièces**, **Cours**, **Pannes**, **Quiz**.
+
+# Variateur de vitesse — moteur asynchrone triphasé en 3D
+
+- **Lien web** : https://baldeousmane22-collab.github.io/simulation-/variateur-vitesse/
+- **APK Android** : https://github.com/baldeousmane22-collab/simulation-/releases/download/variateur-vitesse/VariateurVitesse.apk
+- Dossier séparé : `variateur-vitesse/` (appli seule) ; sources dans `src/` (`bash src/build.sh`), projet Android dans `apk/`.
+
+Variateur 7,5 kW (réseau 400 V) et moteur asynchrone 7,5 kW – 400 V Δ – 4 pôles – 1455 tr/min entraînant un ventilateur
+(couple ∝ n²) ou un convoyeur (couple constant). Vues **Ensemble, Variateur ouvert** (redresseur, condensateurs du bus continu,
+IGBT, carte, radiateur, ventilateur), **Moteur en coupe** (stator, bobinage, rotor à cage) et **Champ tournant** (pôles N/S qui tournent
+à 60·f/p, rotor qui glisse). Marche avant / arrière, consigne 0–60 Hz, rampes, loi U/f, défluxage, limitation de courant,
+freinage en génératrice (adaptation de rampe, résistance de freinage), flux d'énergie animé, afficheur du variateur,
+oscilloscope (tension MLI et courant), courbes couple-vitesse, tension du bus continu. Pannes provoquées avec codes
+(ObF, OCF, OLF, PHF, OHF), causes et remèdes ; onglets **Schéma**, **Pièces** (21 repères), **Plaque**, **Cours** (mise en service, sécurité) et **Quiz**.
