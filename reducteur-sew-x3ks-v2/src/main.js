@@ -107,7 +107,7 @@ function M(id, cle) {
     if (USINE.includes(cle)) { m.roughnessMap = TX_USINE; m.bumpMap = TX_USINE; m.bumpScale = 0.25; }
     m.side = T.DoubleSide; m.userData.op = m.opacity; m.userData.tr = m.transparent;
     (matsPiece[id] = matsPiece[id] || []).push(m);
-    if (['carterInf', 'carterSup', 'couvercles', 'visite'].includes(id) || k === 'ventilateur:tole') matsCarter.push(m);
+    if (['carterInf', 'carterSup', 'couvercles', 'visite'].includes(id) || k === 'ventilateur:tole' || k === 'ventilateur:sombre') matsCarter.push(m);
     cache[k] = m;
   }
   return cache[k];
@@ -229,23 +229,32 @@ maille(spin1, cylZ(0.42, 2.4), M('arbre1', 'acier'), 0, 0, -6.6);
 const gVent = piece('ventilateur', racine, [-4.5, 0, 0], [-4.8, 2.7, ZA], { pos: [0, 0, ZA] });
 const spinV = cadreX(gVent);
 {
-  const mv = M('ventilateur', 'brut');
-  maille(spinV, cylZ(0.65, 0.5), mv, 0, 0, -5.0);
+  // hélice de grand diamètre calée sur l'arbre d'entrée (8 pales vrillées)
+  const mv = new T.MeshStandardMaterial({ color: 0xb9bec3, metalness: 0.8, roughness: 0.35, side: T.DoubleSide });
+  (matsPiece.ventilateur = matsPiece.ventilateur || []).push(mv);
+  maille(spinV, cylZ(0.85, 0.6), mv, 0, 0, -5.15);
   for (let i = 0; i < 8; i++) {
-    const p = new T.BoxGeometry(1.55, 0.06, 0.42); p.translate(1.25, 0, 0); p.rotateX(0.5); p.rotateZ(i / 8 * TAU);
-    maille(spinV, p, mv, 0, 0, -5.0);
+    const p = new T.BoxGeometry(2.3, 0.06, 0.75); p.translate(1.85, 0, 0); p.rotateX(0.45); p.rotateZ(i / 8 * TAU);
+    maille(spinV, p, mv, 0, 0, -5.15);
   }
+  const rep = new T.Mesh(new T.BoxGeometry(0.5, 0.07, 0.78), new T.MeshBasicMaterial({ color: 0xe0a040 }));   // repère sur une pale : on voit la rotation
+  rep.position.set(2.7, 0, 0); rep.rotation.x = 0.45; const hr = new T.Group(); hr.position.z = -5.15; hr.add(rep); spinV.add(hr);
 }
 const gCapot = new T.Group(); gVent.add(gCapot);
 {
-  const mt = M('ventilateur', 'tole');
-  const cyl = new T.CylinderGeometry(2.35, 2.35, 1.6, 48, 1, true); cyl.rotateZ(Math.PI / 2);
-  maille(gCapot, cyl, mt, -4.8, 0, 0);
-  const grille = M('ventilateur', 'sombre');
-  for (let r = 0.9; r <= 2.3; r += 0.35) { const t = new T.TorusGeometry(r, 0.035, 6, 48); t.rotateY(Math.PI / 2); maille(gCapot, t, grille, -5.6, 0, 0, false); }
-  for (let i = 0; i < 12; i++) { const b = new T.BoxGeometry(0.06, 1.55, 0.06); b.translate(0, 1.55, 0); b.rotateX(i / 12 * TAU); maille(gCapot, b, grille, -5.6, 0, 0, false); }
-  // pattes du capot
-  boite(gCapot, mt, -5.5, -4.1, -2.9, -2.2, -0.15, 0.15);
+  // capot en tôle presque aussi haut que le réducteur, fixé sur la face d'entrée du carter
+  const mt = M('ventilateur', 'tole'), grille = M('ventilateur', 'sombre');
+  const x0 = -5.75, x1 = XG - 0.05, y0 = -6.1, y1 = 5.6, zr = -3.55 - ZA, zv = 6.0 - ZA, ep = 0.1;   // repère local du groupe (z = 0 sur l'axe d'entrée)
+  boite(gCapot, mt, x0, x1, y1 - ep, y1, zr, zv); boite(gCapot, mt, x0, x1, y0, y0 + ep, zr, zv);
+  boite(gCapot, mt, x0, x1, y0, y1, zr, zr + ep); boite(gCapot, mt, x0, x1, y0, y1, zv - ep, zv);
+  // face avant : cadre + grille ajourée (on voit l'hélice tourner)
+  boite(gCapot, mt, x0, x0 + ep, y0, y1, zr, zr + 0.5); boite(gCapot, mt, x0, x0 + ep, y0, y1, zv - 0.5, zv);
+  boite(gCapot, mt, x0, x0 + ep, y1 - 0.5, y1, zr, zv); boite(gCapot, mt, x0, x0 + ep, y0, y0 + 0.5, zr, zv);
+  for (let y = y0 + 0.9; y < y1 - 0.5; y += 0.55) boite(gCapot, grille, x0 - 0.02, x0 + 0.04, y - 0.035, y + 0.035, zr + 0.5, zv - 0.5);
+  for (let z = zr + 0.9; z < zv - 0.5; z += 0.55) boite(gCapot, grille, x0 - 0.04, x0 + 0.02, y0 + 0.5, y1 - 0.5, z - 0.035, z + 0.035);
+  const t = new T.TorusGeometry(1.0, 0.08, 8, 40); t.rotateY(Math.PI / 2); maille(gCapot, t, grille, x0, 0, 0, false);   // passage de l'arbre
+  // vis de fixation du capot
+  [[y0 + 0.25, zr + 0.25], [y0 + 0.25, zv - 0.25], [y1 - 0.25, zr + 0.25], [y1 - 0.25, zv - 0.25]].forEach(([y, z]) => maille(gCapot, cylX(0.12, 0.12, 6), grille, x0 - 0.05, y, z, false));
 }
 
 // ---------- accouplement d'entrée ----------
@@ -577,7 +586,8 @@ const VUES = {
   transparent: { az: -0.5, el: 0.38, d: 44, c: [6, -1.5, 0.6] },
   eclatee: { az: -0.6, el: 0.3, d: 66, c: [3, 4, 0] },
   voyant: { az: 1.2, el: 0.12, d: 10, c: [XD, -4.4, 2.4] },
-  vidange: { az: 0.95, el: 0.32, d: 36, c: [14, -3.5, 0] }
+  vidange: { az: 0.95, el: 0.32, d: 36, c: [14, -3.5, 0] },
+  vent: { az: -0.95, el: 0.62, d: 22, c: [-5, -0.5, ZA] }
 };
 function cadrer(nom) {
   const v = VUES[nom], asp = vue.clientWidth / Math.max(1, vue.clientHeight);
@@ -647,6 +657,7 @@ function choisir(id, depuisListe) {
   const f = $('#fiche');
   if (!id) { f.style.display = 'none'; return; }
   if (depuisListe && INTERNES.includes(id) && etat.vue === 'normale') majVue('ouvert');
+  if (id === 'ventilateur') cadrer('vent');
   (matsPiece[id] || []).forEach(m => m.emissive && m.emissive.setHex(0x6a4200));
   const p = PIECES.find(q => q.id === id);
   const dem = DEMONTABLES.includes(id) ? `<br><button class="btn" id="bDemP" style="margin-top:6px;min-height:38px">${(etat.demCible[id] || 0) > 0.5 ? '⇦ Remonter cette pièce' : '⇨ Démonter cette pièce'}</button>` : '';
