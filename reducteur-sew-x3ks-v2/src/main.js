@@ -227,7 +227,7 @@ maille(spin1, cylZ(0.42, 2.4), M('arbre1', 'acier'), 0, 0, -6.6);
 
 // ---------- ventilateur + capot ----------
 const gVent = piece('ventilateur', racine, [-4.5, 0, 0], [-4.8, 2.7, ZA], { pos: [0, 0, ZA] });
-const spinV = cadreX(gVent);
+const spinV = cadreX(gVent), palesCassables = [];
 {
   // hélice de grand diamètre calée sur l'arbre d'entrée (8 pales vrillées)
   const mv = new T.MeshStandardMaterial({ color: 0xb9bec3, metalness: 0.8, roughness: 0.35, side: T.DoubleSide });
@@ -235,7 +235,8 @@ const spinV = cadreX(gVent);
   maille(spinV, cylZ(0.85, 0.6), mv, 0, 0, -5.15);
   for (let i = 0; i < 8; i++) {
     const p = new T.BoxGeometry(2.3, 0.06, 0.75); p.translate(1.85, 0, 0); p.rotateX(0.45); p.rotateZ(i / 8 * TAU);
-    maille(spinV, p, mv, 0, 0, -5.15);
+    const pale = maille(spinV, p, mv, 0, 0, -5.15);
+    if (i % 2 === 1 || i === 2) palesCassables.push(pale);     // pales arrachées quand on provoque la panne « ventilateur cassé »
   }
   const rep = new T.Mesh(new T.BoxGeometry(0.5, 0.07, 0.78), new T.MeshBasicMaterial({ color: 0xe0a040 }));   // repère sur une pale : on voit la rotation
   rep.position.set(2.7, 0, 0); rep.rotation.x = 0.45; const hr = new T.Group(); hr.position.z = -5.15; hr.add(rep); spinV.add(hr);
@@ -662,7 +663,7 @@ function choisir(id, depuisListe) {
   const p = PIECES.find(q => q.id === id);
   const dem = DEMONTABLES.includes(id) ? `<br><button class="btn" id="bDemP" style="margin-top:6px;min-height:38px">${(etat.demCible[id] || 0) > 0.5 ? '⇦ Remonter cette pièce' : '⇨ Démonter cette pièce'}</button>` : '';
   $('#ficheT').innerHTML = `<b>${p.n} — ${p.nom}</b><br><i>${p.mat}</i><br>${p.role}${dem}`;
-  if (dem) $('#bDemP').onclick = () => { basculerPiece(id); choisir(id); };
+  if (dem) $('#bDemP').onclick = () => { const r = basculerPiece(id); choisir(id); if (r) $('#ficheT').insertAdjacentHTML('beforeend', `<div style="color:var(--ko);margin-top:4px">${r}</div>`); };
   f.style.display = 'block';
 }
 $('#ficheX').onclick = () => choisir(null);
@@ -701,7 +702,7 @@ const etat = {
   vue: 'ouvert', ecl: 0, eclCible: 0, transp: 0, transpCible: 0,
   marche: false, n1: 0, charge: 0.8, pause: false, lent: false,
   temp: T_AMB, ventOK: true, propre: true, niveauOK: true, declenche: false,
-  ang: 0, sens: true,
+  ang: 0, sens: true, propreVu: true,
   dem: {}, demCible: {}, huile: 1, huileCible: 1, etape: 0
 };
 const DEMONTABLES = ['moteur', 'accEntree', 'ventilateur', 'arbre1', 'arbre2', 'arbre3', 'arbre4', 'accSortie', 'carterSup', 'visite', 'couvercles', 'niveau', 'vidange', 'plaque'];
@@ -753,6 +754,11 @@ function appliquer(dtR) {
   jet.visible = etat.huileCible < etat.huile - 0.002 && (etat.dem.vidange || 0) > 0.5;
   jetRemp.visible = etat.huileCible > etat.huile + 0.002;
   bac.visible = etat.huileCible < 1 || etat.huile < 0.999;
+  palesCassables.forEach(p => { p.visible = etat.ventOK; });
+  if (etat.propre !== etat.propreVu) {
+    etat.propreVu = etat.propre;
+    [M('carterInf', 'peint'), M('carterSup', 'peint')].forEach(m => m.color.setHex(etat.propre ? BASE.peint.color : 0x6f7a74));   // couche de poussière (bauxite)
+  }
   const tr = etat.transpCible;
   if (tr !== etat.transp) {
     etat.transp = tr;
@@ -825,7 +831,7 @@ function afficher() {
   const C1 = n1 > 1 ? 9550 * P / n1 : 0, C2 = C1 * I_TOT * ETA;
   $('#mC1').textContent = fmt(C1) + ' N·m'; $('#mC2').textContent = fmt(C2) + ' N·m';
   const nv = niveauRel(), yN = YB + EP + (Y_HUILE - YB - EP) * nv;
-  $('#mN').textContent = nv > 0.995 ? 'au repère MAX ✔' : yN >= Y_MIN ? 'entre MIN et MAX' : nv < 0.01 ? 'vide' : 'sous le MIN ✖';
+  $('#mN').textContent = (etat.n1 > 1 ? '(en marche : lire à l\'arrêt) ' : '') + (nv > 0.995 ? 'au repère MAX ✔' : yN >= Y_MIN ? 'entre MIN et MAX' : nv < 0.01 ? 'vide' : 'sous le MIN ✖');
   $('#mN').style.color = nv > 0.995 ? 'var(--ok)' : yN >= Y_MIN ? 'var(--acc)' : 'var(--ko)';
   $('#mV').textContent = fmt(229 * nv) + ' L sur 229 L';
   $('#dLit').innerHTML = `Huile dans le réducteur : <b>${fmt(229 * etat.huile)} L</b> sur <b>229 L</b> (capacité plaque, CLP HC 320)` + (etat.huile < 0.999 ? ` · dans le bac : ${fmt(229 * (1 - etat.huile))} L` : '');
@@ -882,8 +888,21 @@ $('#bBas').onclick = () => { etat.niveauOK = !etat.niveauOK; dire(etat.niveauOK 
 $('#bRepare').onclick = () => { etat.ventOK = etat.propre = etat.niveauOK = true; etat.declenche = false; dire('Ventilateur, ailettes et niveau d\'huile remis en état.'); };
 
 // ---------- démontage pas à pas ----------
+const ARBRES_INT = ['arbre2', 'arbre3', 'arbre4'];
 function basculerPiece(id) {
-  const v = (etat.demCible[id] || 0) > 0.5 ? 0 : 1;
+  const v = (etat.demCible[id] || 0) > 0.5 ? 0 : 1, sorti = x => (etat.demCible[x] || 0) > 0.5;
+  if (v && ARBRES_INT.includes(id) && !sorti('carterSup')) return 'Impossible : déposer d\'abord le carter supérieur (et vidanger l\'huile).';
+  if (v && id === 'arbre4' && !sorti('accSortie')) return 'Impossible : désaccoupler d\'abord l\'accouplement de sortie.';
+  if (v && id === 'arbre1' && !(sorti('ventilateur') && sorti('accEntree'))) return 'Impossible : déposer d\'abord l\'accouplement d\'entrée et le ventilateur.';
+  if (v && id === 'arbre1' && !sorti('arbre2')) return 'Impossible : sortir d\'abord l\'arbre 2 (roue conique), qui engrène avec le pignon conique.';
+  if (v && id === 'arbre2' && !sorti('arbre3')) return 'Impossible : sortir d\'abord l\'arbre 3, qui engrène avec le pignon de l\'arbre 2.';
+  if (v && id === 'arbre3' && !sorti('arbre4')) return 'Impossible : sortir d\'abord l\'arbre de sortie, dont la grande roue engrène avec l\'arbre 3.';
+  if (v && id === 'ventilateur' && !sorti('accEntree')) return 'Impossible : déposer d\'abord l\'accouplement d\'entrée.';
+  if (!v && id === 'carterSup' && ARBRES_INT.some(sorti)) return 'Remonter d\'abord les arbres avant de reposer le carter supérieur.';
+  if (!v && id === 'accEntree' && sorti('arbre1')) return 'Remonter d\'abord l\'arbre d\'entrée.';
+  if (v && (id === 'carterSup' || ARBRES_INT.includes(id)) && etat.huile > 0.05) {
+    etat.demCible.vidange = 1; etat.huileCible = 0;           // on vidange avant d'ouvrir
+  }
   etat.marche = false; etat.demCible[id] = v;
   if (id === 'vidange') etat.huileCible = v ? 0 : etat.huileCible;
   if (v && etat.vue === 'eclatee') majVue('normale');
@@ -894,7 +913,6 @@ function allerEtape(k) {
   if (k > 0) etat.marche = false;
   DEMONTABLES.forEach(id => { etat.demCible[id] = E.dem.includes(id) ? 1 : 0; });
   etat.huileCible = E.huile;
-  if (E.huile === 1 && k === 0) etat.huile = Math.max(etat.huile, 0);
   majVue(E.vue === 'eclatee' ? 'normale' : E.vue); if (E.vue === 'eclatee') cadrer('eclatee'); if (E.cam) cadrer(E.cam);
   $('#dTxt').innerHTML = `<b>Étape ${k + 1} / ${DEMONTAGE.length} — ${E.t}</b><br>${E.d}`;
   document.querySelectorAll('#etapes li').forEach((li, i) => li.className = i < k ? 'fait' : i === k ? 'cour' : '');
@@ -905,7 +923,7 @@ $('#etapes').innerHTML = DEMONTAGE.map(e => `<li>${e.t}</li>`).join('');
 document.querySelectorAll('#etapes li').forEach((li, i) => li.onclick = () => allerEtape(i));
 $('#dPrec').onclick = () => allerEtape(etat.etape - 1);
 $('#dSuiv').onclick = () => allerEtape(etat.etape + 1);
-$('#dDebut').onclick = () => allerEtape(0);
+$('#dDebut').onclick = () => { allerEtape(0); etat.huile = 1; DEMONTABLES.forEach(id => { etat.dem[id] = 0; }); };   // remise à neuf immédiate
 
 // ---------- pages ----------
 (function () {

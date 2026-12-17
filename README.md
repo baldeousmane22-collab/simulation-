@@ -467,7 +467,7 @@ D'après la plaque n° 01.8752861001.0001.26 : i = 20,08, PK1 = 472 kW, n1 = 150
 IM M1 F1, CLP HC 320 synthétique ≈ 229 L, 3 417 kg, 2026. Rendu réaliste : bleu SEW, fonte à grain, acier usiné, film d'huile sur les dentures,
 plaque inox gravée + étiquette QR, châssis en primaire, sol béton. Ventilateur sur l'arbre d'entrée avec flux d'air animé, voyant d'huile MIN/MAX
 (bouton 🛢) qui suit le niveau réel, onglet **Démontage** en 16 étapes (consignation, vidange dans le bac, désaccouplement, trappe, couvercles,
-carter supérieur, chaque arbre, contrôles, remontage, plein, essai) et démontage pièce par pièce au toucher. Vues Fermé / Ouvert / Transparent / Éclatée,
+carter supérieur, chaque arbre, contrôles, remontage, plein, essai) et démontage pièce par pièce au toucher (ordre réel imposé : carter avant les arbres, arbre de sortie en premier…). Pannes visibles : pales cassées, poussière sur les ailettes, niveau sous le MIN, surcharge au-delà de Fs = 2,03. Vues Fermé / Ouvert / Transparent / Éclatée,
 Pièces, Plaque, Cours, Pannes, Quiz.
 
 # Accouplement à ressort serpentin (grille) — type T10 en 3D
