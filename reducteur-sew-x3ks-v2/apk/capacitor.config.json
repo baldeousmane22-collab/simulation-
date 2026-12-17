@@ -1,0 +1,8 @@
+{
+  "appId": "fr.formation.reducteursewv2",
+  "appName": "Réducteur SEW X3KS V2",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#15181b"
+  }
+}

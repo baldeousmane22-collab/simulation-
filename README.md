@@ -457,6 +457,19 @@ Moteur, accouplement, ventilateur, carter à ailettes (inférieur / supérieur),
 Vues **Fermé / Ouvert / Transparent / Éclatée**, sens de rotation de chaque arbre, vitesses, couples, pertes, température d'huile,
 pannes provoquées (ventilateur, ailettes encrassées, niveau bas, surcharge), onglets **Pièces** (17 repères), **Plaque**, **Cours**, **Pannes**, **Quiz**.
 
+# Réducteur SEW-Eurodrive X3KS230 — V2 réaliste (nouvelle plaque 2026)
+
+- **Lien web** : https://baldeousmane22-collab.github.io/simulation-/reducteur-sew-x3ks-v2/
+- **APK Android** : https://github.com/baldeousmane22-collab/simulation-/releases/download/reducteur-sew-x3ks-v2/ReducteurSEWX3KS-V2.apk
+- Dossier séparé : `reducteur-sew-x3ks-v2/` (la V1 reste dans `reducteur-sew-x3ks/`) ; sources dans `src/` (`bash src/build.sh`), projet Android dans `apk/`.
+
+D'après la plaque n° 01.8752861001.0001.26 : i = 20,08, PK1 = 472 kW, n1 = 1500 → n2 = 75 tr/min, MK2 = 58 100 N·m, Fs = 2,03, PM = 520 kW,
+IM M1 F1, CLP HC 320 synthétique ≈ 229 L, 3 417 kg, 2026. Rendu réaliste : bleu SEW, fonte à grain, acier usiné, film d'huile sur les dentures,
+plaque inox gravée + étiquette QR, châssis en primaire, sol béton. Ventilateur sur l'arbre d'entrée avec flux d'air animé, voyant d'huile MIN/MAX
+(bouton 🛢) qui suit le niveau réel, onglet **Démontage** en 16 étapes (consignation, vidange dans le bac, désaccouplement, trappe, couvercles,
+carter supérieur, chaque arbre, contrôles, remontage, plein, essai) et démontage pièce par pièce au toucher. Vues Fermé / Ouvert / Transparent / Éclatée,
+Pièces, Plaque, Cours, Pannes, Quiz.
+
 # Accouplement à ressort serpentin (grille) — type T10 en 3D
 
 - **Lien web** : https://baldeousmane22-collab.github.io/simulation-/accouplement-grille/
