@@ -441,7 +441,7 @@ const gNiv = piece('niveau', racine, [2.5, 0, 0], [XD + 0.5, -3.1, 2.9]);
   c.fillStyle = '#1d2024'; c.fillRect(0, 0, 128, 512); c.font = 'bold 40px Arial'; c.textAlign = 'center';
   const yPx = y => (-2.6 - y) / 3.7 * 512;
   c.fillStyle = '#3fd26f'; c.fillText('MAX', 64, yPx(Y_HUILE) - 12); c.fillStyle = '#ff5a5f'; c.fillText('MIN', 64, yPx(Y_MIN) + 44);
-  c.fillStyle = '#c9ced3'; c.font = '26px Arial'; c.fillText('HUILE', 64, 40);
+  c.fillStyle = '#c9ced3'; c.font = '26px Arial'; c.fillText('HUILE', 64, 40); c.font = 'bold 30px Arial'; c.fillStyle = '#f0a330'; c.fillText('229 L', 64, 80); c.font = '20px Arial'; c.fillStyle = '#c9ced3'; c.fillText('CLP HC 320', 64, 108);
   const tl = new T.CanvasTexture(cv); tl.colorSpace = T.SRGBColorSpace;
   const pl = new T.PlaneGeometry(0.5, 3.7); pl.rotateY(Math.PI / 2);
   maille(gNiv, pl, new T.MeshBasicMaterial({ map: tl }), XD + 0.02, -4.45, 2.27, false);
@@ -827,7 +827,8 @@ function afficher() {
   const nv = niveauRel(), yN = YB + EP + (Y_HUILE - YB - EP) * nv;
   $('#mN').textContent = nv > 0.995 ? 'au repère MAX ✔' : yN >= Y_MIN ? 'entre MIN et MAX' : nv < 0.01 ? 'vide' : 'sous le MIN ✖';
   $('#mN').style.color = nv > 0.995 ? 'var(--ok)' : yN >= Y_MIN ? 'var(--acc)' : 'var(--ko)';
-  $('#mV').textContent = '≈ ' + fmt(229 * nv) + ' L';
+  $('#mV').textContent = fmt(229 * nv) + ' L sur 229 L';
+  $('#dLit').innerHTML = `Huile dans le réducteur : <b>${fmt(229 * etat.huile)} L</b> sur <b>229 L</b> (capacité plaque, CLP HC 320)` + (etat.huile < 0.999 ? ` · dans le bac : ${fmt(229 * (1 - etat.huile))} L` : '');
   $('#mPe').textContent = fmt(pe, 1) + ' kW'; $('#mT').textContent = fmt(etat.temp) + ' °C';
   const u = P / (P_NOM * FS);
   $('#mU').textContent = fmt(u * 100) + ' %';
