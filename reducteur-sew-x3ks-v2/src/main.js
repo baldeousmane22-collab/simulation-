@@ -385,11 +385,10 @@ function parois(g, mat, y0, y1, profil, ext) {
 }
 {
   const ms = M('carterSup', 'peint');
-  parois(gSup, ms, 0, 0.001, [[XG, XS, YA], [XS, XD, YBB]]);
-  boite(gSup, ms, XS - EP / 2, XS + EP / 2, YA - EP, YBB, ZAR - EP, ZAV + EP);    // marche entre les deux hauteurs
+  parois(gSup, ms, 0, 0.001, [[XG, XD, YBB]]);     // carter supérieur plat : même hauteur sur toute la longueur (comme le réducteur réel)
   // anneaux de levage
   const mo = M('carterSup', 'peintSombre');
-  [[XG + 1.2, YA], [XD - 1.5, YBB]].forEach(([x, y]) => { const t = new T.TorusGeometry(0.55, 0.16, 10, 24); maille(gSup, t, mo, x, y + 0.6, (ZAR + ZAV) / 2); });
+  [[XG + 1.2, YBB], [XD - 1.5, YBB]].forEach(([x, y]) => { const t = new T.TorusGeometry(0.55, 0.16, 10, 24); maille(gSup, t, mo, x, y + 0.6, (ZAR + ZAV) / 2); });
 }
 // trappe de visite + reniflard
 const gVis = piece('visite', racine, [0, 18.5, 0], [12.3, YBB + 0.9, 0.3]);
@@ -510,7 +509,7 @@ function nouvelAir(d) {
   const r = alea(), cote = r < 0.4 ? ZAV + EP + 0.55 : r < 0.8 ? ZAR - EP - 0.55 : null;
   d.x = -4.0 - alea() * 1.5;
   if (cote !== null) { d.z = cote + (alea() - 0.5) * 0.4; d.y = -6.2 + alea() * 9.5; }
-  else { d.y = r < 0.9 ? YA + 0.5 + alea() * 0.4 : -6.9; d.z = ZAR + alea() * (ZAV - ZAR); }
+  else { d.y = r < 0.9 ? YBB + 0.5 + alea() * 0.4 : -6.9; d.z = ZAR + alea() * (ZAV - ZAR); }
   d.v = 0.8 + alea() * 0.4;
 }
 adat.forEach(d => { nouvelAir(d); d.x = -4 + alea() * (XD + 5); });
@@ -778,7 +777,7 @@ function appliquer(dtR) {
   const va = 16 * n1 / N_SYN * (etat.propre ? 1 : 0.5);
   for (let i = 0; i < NA; i++) {
     const d = adat[i];
-    if (dtR > 0) { d.x += va * d.v * dtR; const lim = d.y > YA + 0.3 && d.x > XS ? XS + 0.5 : XD + 1.5; if (d.x > lim) nouvelAir(d); }
+    if (dtR > 0) { d.x += va * d.v * dtR; const lim = XD + 1.5; if (d.x > lim) nouvelAir(d); }
     air.setMatrixAt(i, soufle ? mt.makeTranslation(d.x, d.y, d.z) : cache0);
   }
   air.instanceMatrix.needsUpdate = true;
