@@ -1,0 +1,20 @@
+{
+  "name": "montage-roulement-chaud-apk",
+  "version": "1.0.0",
+  "description": "APK Android (Capacitor) de la simulation 3D du montage à chaud d'un roulement (dossier montage-roulement-chaud).",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "preparer": "bash scripts/preparer-web.sh",
+    "cap:sync": "bash scripts/preparer-web.sh && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor-community/text-to-speech": "8.0.2",
+    "@capacitor/android": "8.5.3",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.5.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.5.3"
+  }
+}

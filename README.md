@@ -501,3 +501,18 @@ Version réaliste : armoire électrique avec **sectionneur Q1** (cadenassable), 
 (roue libre, réarmement), ventilateur dans sa **volute**, convoyeur sur châssis, plaque signalétique du moteur et couplage triangle
 dans la boîte à bornes, **décharge du bus continu** (voyant CHARGE, ~5 min), sous-tension réseau (USF), reprise à la volée,
 thermique moteur en temps accéléré ou réel, température du radiateur, cos φ, compteur d'énergie, bruit du moteur et de la MLI.
+
+# Montage à chaud d'un roulement sur un arbre — animation 3D commentée
+
+- **Lien web** : https://baldeousmane22-collab.github.io/simulation-/montage-roulement-chaud/
+- **APK Android** : https://github.com/baldeousmane22-collab/simulation-/releases/download/roulement-chaud/MontageRoulementChaud.apk
+- Dossier séparé : `montage-roulement-chaud/` (appli seule) ; sources dans `src/` (`bash src/build.sh`), projet Android dans `apk/`.
+
+Roulement rigide à billes 6216 C3 (Ø80 × 140 × 26) monté sur un arbre Ø80 m6, en 15 étapes animées et **commentées à la voix**
+(voix française la plus naturelle du téléphone ou du navigateur, sous-titres synchronisés) : contrôle au micromètre, contrôle du
+roulement, huilage de la portée, mise en place sur le chauffeur à induction, consigne 110 °C, chauffage (**caméra thermique en
+couleurs**, flux magnétique et courants induits animés, dilatation en direct), démagnétisation, gants, enfilage d'un seul
+mouvement, maintien contre l'épaulement, refroidissement à l'air, rondelle MB15 + écrou KM15 à la clé à ergot, freinage et
+contrôle final. Mesures en direct (températures, alésage, jeu / serrage), courbe de température, vue en coupe, pièces, cours,
+erreurs à éviter et quiz.
+
