@@ -155,6 +155,23 @@ embarqué pour fonctionner hors connexion) et l'APK est construit par le workflo
 
 ---
 
+# Plan maison 3 chambres avec garage (plain-pied)
+
+Plan dessiné d'après la feuille manuscrite : salon / séjour, cuisine avec petit coin de rangement,
+couloir avec placard intégré, douche / WC, chambre parentale avec WC + salle d'eau + dressing,
+chambre avec WC + salle d'eau, troisième chambre, garage et terrasse couverte.
+Maison 15,60 × 12,10 m sur terrain 20 × 26 m ; 149,10 m² habitables + garage 19,80 m².
+
+- **Lien web** : https://baldeousmane22-collab.github.io/simulation-/plan-maison-garage/
+- **APK Android** : https://github.com/baldeousmane22-collab/simulation-/releases/download/plan-maison-garage/PlanMaisonGarage.apk
+
+Onglets **Plan 2D** (cotes, portes, fenêtres, cartouche, export PNG A3 au 1/100), **Vue 3D** (toit amovible,
+étiquettes, voiture dans le garage) et **Surfaces** (programme demandé / obtenu, vérification des cotes).
+Toutes les dimensions sont dans l'objet `CONFIG` de `plan-maison-garage/index.html` ; projet Android dans
+`plan-maison-garage/apk/` (workflow « Construire l'APK Plan maison avec garage »).
+
+---
+
 # Accouplements 3D (types et défauts d'alignement)
 
 - **Lien web** : https://baldeousmane22-collab.github.io/simulation-/accouplements/
