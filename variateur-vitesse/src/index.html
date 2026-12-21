@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#15181b">
+<title>Variateur de vitesse – moteur asynchrone triphasé 3D</title>
+<style>
+:root{--bg:#15181b;--pan:#1d2126;--pan2:#262b31;--txt:#e8ecef;--mut:#9aa4ad;--acc:#f0a330;--ok:#3fbf6f;--ko:#e5484d;--bd:#343a41}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100%;height:100dvh}
+#vue{position:relative;flex:1 1 52%;min-height:0;touch-action:none;overflow:hidden}
+#c3d{width:100%;height:100%;display:block;touch-action:none}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.rep{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;min-width:26px;height:26px;padding:0 6px;border-radius:13px;background:rgba(21,24,27,.88);border:2px solid var(--acc);color:#fff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;cursor:pointer;white-space:nowrap}
+.rep.sel{background:var(--acc);color:#111}
+.rep.lub{min-width:30px;height:30px;border-radius:15px;font-size:15px;background:#5a3d05}.rep.lub.graisse{border-color:var(--ok);background:#12451f}td.n.graisse{color:var(--ok)}
+#titre{position:absolute;left:10px;top:8px;right:120px;font-size:14px;font-weight:700;text-shadow:0 1px 3px #000;pointer-events:none}
+#titre small{display:block;font-weight:400;color:var(--mut);font-size:12px}
+#etat{position:absolute;right:8px;top:8px;padding:6px 10px;border-radius:8px;font-weight:800;font-size:13px;background:#0008;border:2px solid var(--ok);color:var(--ok);text-align:center}
+#etat.def{border-color:var(--ko);color:var(--ko);animation:cl 1s infinite}@keyframes cl{50%{opacity:.45}}
+#oscillo{width:100%;height:170px;display:block;background:#101316;border-radius:8px;border:1px solid var(--bd)}
+.code{font-weight:800;color:var(--ko)}
+#etat.bloque{border-color:var(--acc);color:var(--acc)}#etat.alarme{border-color:var(--ko);color:var(--ko)}
+#outils{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}
+#outils button{width:44px;height:44px;border-radius:10px;border:1px solid var(--bd);background:#000a;color:#fff;font-size:19px}
+#outils button.on{background:var(--acc);color:#111}
+#fiche{position:absolute;left:8px;bottom:8px;right:62px;max-width:430px;background:rgba(21,24,27,.94);border:1px solid var(--bd);border-left:4px solid var(--acc);border-radius:10px;padding:8px 30px 8px 10px;font-size:13px;line-height:1.35;display:none}
+#fiche b{font-size:14px}#fiche i{color:var(--mut);font-style:normal}
+#fiche .x{position:absolute;right:2px;top:0;width:30px;height:30px;border:0;background:none;color:#fff;font-size:18px}
+#panneau{flex:1 1 48%;min-height:0;display:flex;flex-direction:column;background:var(--pan);border-top:1px solid var(--bd)}
+#onglets{display:flex;overflow-x:auto;flex:none;border-bottom:1px solid var(--bd);scrollbar-width:none}
+#onglets button{flex:1 0 auto;padding:11px 12px;border:0;background:none;color:var(--mut);font-size:14px;font-weight:600;border-bottom:3px solid transparent}
+#onglets button.on{color:var(--txt);border-bottom-color:var(--acc)}
+.page{display:none;flex:1;overflow-y:auto;padding:10px 12px calc(14px + env(safe-area-inset-bottom));-webkit-overflow-scrolling:touch}
+.page.on{display:block}
+.rang{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.btn{flex:1 1 0;min-width:70px;min-height:46px;padding:8px 6px;border-radius:10px;border:1px solid var(--bd);background:var(--pan2);color:var(--txt);font-size:14px;font-weight:600}
+.btn.on{background:var(--acc);color:#111;border-color:var(--acc)}
+.btn.vert.on{background:var(--ok);border-color:var(--ok)}.btn.rouge.on{background:var(--ko);border-color:var(--ko);color:#fff}
+h3{margin:12px 0 6px;font-size:14px;color:var(--acc)}h3:first-child{margin-top:2px}
+label.cur{display:block;font-size:13px;color:var(--mut);margin:6px 0 2px}label.cur b{color:var(--txt)}
+input[type=range]{width:100%;height:34px;accent-color:var(--acc)}
+.mes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin:8px 0}
+.mes div{background:var(--pan2);border-radius:8px;padding:5px 6px;font-size:11px;color:var(--mut)}
+.mes div b{display:block;font-size:15px;color:var(--txt)}
+.barre{height:12px;border-radius:6px;background:var(--pan2);overflow:hidden;margin:4px 0 8px}.barre i{display:block;height:100%;width:0;background:var(--ok)}
+.msg{font-size:13px;line-height:1.4;background:var(--pan2);border-radius:8px;padding:8px 10px;border-left:4px solid var(--ok)}
+.msg.w{border-left-color:var(--acc)}.msg.a{border-left-color:var(--ko)}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid var(--bd);padding:7px 5px;text-align:left;vertical-align:top}th{color:var(--mut);font-weight:600}
+tr.lig{cursor:pointer}tr.lig.sel td{background:#f0a33022}
+td.n{font-weight:800;color:var(--acc);width:28px}
+p,li{font-size:13.5px;line-height:1.45}ul,ol{padding-left:20px;margin:4px 0}
+.btn:disabled{opacity:.4}#moListe li{color:var(--mut);padding:2px 0}#moListe li.fait{color:var(--txt)}#moListe li.cour{color:var(--acc);font-weight:700}
+.note{font-size:12px;color:var(--mut)}
+.q{background:var(--pan2);border-radius:10px;padding:8px 10px;margin-bottom:10px}.q p{margin:0 0 6px;font-weight:600}
+.q button{display:block;width:100%;text-align:left;margin:4px 0;padding:9px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--pan);color:var(--txt);font-size:13.5px}
+.q button.ok{border-color:var(--ok);background:#3fbf6f22}.q button.ko{border-color:var(--ko);background:#e5484d22}
+.q .exp{font-size:12.5px;color:var(--mut);margin-top:4px;display:none}
+@media (orientation:landscape) and (min-width:700px){#app{flex-direction:row}#vue{flex:1 1 60%}#panneau{flex:0 0 380px;border-top:0;border-left:1px solid var(--bd)}}
+</style>
+<body>
+<div id="app">
+ <div id="vue">
+  <canvas id="c3d"></canvas>
+  <div id="labels"></div>
+  <div id="titre">Variateur de vitesse + moteur asynchrone<small>Moteur 7,5 kW · 400 V Δ · 4 pôles · 1455 tr/min</small></div>
+  <div id="etat">ARRÊT</div>
+  <div id="fiche"><button class="x" id="ficheX" aria-label="Fermer">✕</button><div id="ficheT"></div></div>
+  <div id="outils">
+   <button id="bRep" title="Repères">①</button>
+   <button id="bFlux" title="Flux d'énergie" class="on">⚡</button>
+   <button id="bSon" title="Son" class="on">🔊</button>
+   <button id="bCentre" title="Recentrer la vue">⌖</button>
+  </div>
+ </div>
+ <div id="panneau">
+  <div id="onglets">
+   <button data-p="pCmd" class="on">Commande</button><button data-p="pReg">Réglages</button><button data-p="pSchema">Schéma</button><button data-p="pPieces">Pièces</button><button data-p="pPlaque">Plaque</button><button data-p="pCours">Cours</button><button data-p="pPannes">Pannes</button><button data-p="pQuiz">Quiz</button>
+  </div>
+  <div class="page on" id="pCmd">
+   <h3>Vue</h3>
+   <div class="rang" id="vues">
+    <button class="btn on" data-v="ensemble">Ensemble</button><button class="btn" data-v="variateur">Variateur ouvert</button><button class="btn" data-v="moteur">Moteur en coupe</button><button class="btn" data-v="champ">Champ tournant</button>
+   </div>
+   <h3>Alimentation et sécurité</h3>
+   <div class="rang"><button class="btn vert on" id="bSec">Sectionneur Q1 : FERMÉ (I)</button><button class="btn rouge" id="bAU">🛑 Arrêt d'urgence</button></div>
+   <h3>Commande</h3>
+   <div class="rang">
+    <button class="btn vert" id="bAv">▶ Marche avant</button><button class="btn" id="bAr">◀ Marche arrière</button><button class="btn rouge on" id="bStop">■ Arrêt</button>
+   </div>
+   <label class="cur">Consigne de fréquence (potentiomètre) : <b id="vF">50 Hz → nₛ = 1500 tr/min</b></label><div class="note" style="font-size:12px;opacity:.75;margin:2px 0 4px">nₛ = vitesse du champ (60 × f / p). Le moteur tourne un peu moins vite (glissement) : voir « Vitesse moteur ».</div>
+   <input type="range" id="sF" min="0" max="60" step="1" value="50">
+   <div class="mes">
+    <div>Fréquence sortie<b id="mF">–</b></div><div>Vitesse moteur<b id="mN">–</b></div><div>Glissement<b id="mG">–</b></div>
+    <div>Tension moteur<b id="mU">–</b></div><div>Courant<b id="mI">–</b></div><div>Couple<b id="mC">–</b></div>
+    <div>Bus continu<b id="mDC">–</b></div><div>Puissance réseau<b id="mP">–</b></div><div>État therm. moteur<b id="mT">–</b></div>
+    <div>Temp. radiateur<b id="mTv">–</b></div><div>Cos φ moteur<b id="mCos">–</b></div><div>Énergie consommée<b id="mW">–</b></div>
+   </div>
+   <div class="rang">
+    <button class="btn on" id="gOsc">Oscilloscope</button><button class="btn" id="gCN">Couple / vitesse</button><button class="btn" id="gDC">Bus continu</button>
+   </div>
+   <canvas id="oscillo" width="640" height="300"></canvas>
+   <div class="rang" style="margin-top:8px">
+    <button class="btn" id="bLent">🐢 Rotation au ralenti</button><button class="btn" id="bPause">⏸ Pause</button><button class="btn" id="bReset">↺ Réarmer</button>
+   </div>
+   <div class="msg" id="msg"></div>
+   <p class="note">1 doigt : tourner · 2 doigts : zoomer / déplacer · toucher une pièce : son nom et son rôle. Les boutons de la boîte à boutons, l'arrêt d'urgence et la poignée du sectionneur se manœuvrent aussi en 3D. La rotation affichée est ralentie (÷ 8, ou ÷ 100 au ralenti) pour rester visible ; les mesures sont en temps réel.</p>
+  </div>
+  <div class="page" id="pReg">
+   <h3>Machine entraînée</h3>
+   <div class="rang" id="charges"><button class="btn on" data-c="vent">Ventilateur (C ∝ n²)</button><button class="btn" data-c="conv">Convoyeur (C constant)</button></div>
+   <label class="cur">Charge à la vitesse nominale : <b id="vCh">100 %</b></label>
+   <input type="range" id="sCh" min="0" max="150" step="5" value="100">
+   <h3>Rampes</h3>
+   <label class="cur">Accélération (0 → 50 Hz) : <b id="vAcc">5 s</b></label>
+   <input type="range" id="sAcc" min="0.5" max="20" step="0.5" value="5">
+   <label class="cur">Décélération (50 → 0 Hz) : <b id="vDec">5 s</b></label>
+   <input type="range" id="sDec" min="0.5" max="20" step="0.5" value="5">
+   <h3>Freinage</h3>
+   <div class="rang"><button class="btn on" id="bAdapt">Adaptation de rampe : OUI</button><button class="btn" id="bRes">Résistance de freinage : NON</button></div>
+   <p class="note">Adaptation de rampe : si le bus continu monte trop pendant le ralentissement, le variateur arrête de baisser la fréquence (la décélération s'allonge toute seule).</p>
+   <h3>Protection thermique du moteur</h3>
+   <div class="rang"><button class="btn" id="bTh">Échauffement</button></div>
+   <p class="note">Le variateur calcule l'échauffement du moteur à partir du courant (image thermique I²t). 100 % = échauffement en marche nominale ; défaut OLF à 115 %. Un moteur ventilé par son propre arbre refroidit mal à basse vitesse.</p>
+   <h3>Loi de commande U/f</h3>
+   <canvas id="uf" width="640" height="240" style="width:100%;height:150px;background:#101316;border-radius:8px;border:1px solid var(--bd)"></canvas>
+   <p class="note">400 V / 50 Hz = 8 V/Hz. Au-dessus de 50 Hz la tension plafonne : le flux et le couple maximal baissent (défluxage).</p>
+  </div>
+  <div class="page" id="pSchema"></div>
+  <div class="page" id="pPieces"><table id="tPieces"></table><p class="note">Touchez une ligne pour repérer la pièce en 3D.</p></div>
+  <div class="page" id="pPlaque"></div>
+  <div class="page" id="pCours"></div>
+  <div class="page" id="pPannes"></div>
+  <div class="page" id="pQuiz"></div>
+ </div>
+</div>
+<script>/*BUNDLE*/</script>
+</body>
+</html>

@@ -1,0 +1,1280 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1e293b">
+<meta name="description" content="Plan de maison plain-pied 3 chambres avec suite parentale, garage et terrasse : plan 2D coté, vue 3D, surfaces.">
+<title>Plan maison 3 chambres + garage — V2</title>
+<style>
+  :root {
+    --fond: #0f172a; --barre: #1e293b; --texte: #f1f5f9; --accent: #f59e0b; --bouton: #334155;
+    --bas: env(safe-area-inset-bottom, 0px); --haut: env(safe-area-inset-top, 0px);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+  header { position: fixed; top: 0; left: 0; right: 0; z-index: 5; padding: calc(6px + var(--haut)) 8px 6px;
+    background: var(--barre); display: flex; align-items: center; gap: 6px; min-height: 48px; }
+  header h1 { font-size: 15px; margin: 0; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  header h1 small { display: block; font-weight: 400; font-size: 11px; color: #94a3b8; }
+  .outils { display: flex; gap: 5px; }
+  .outils[hidden] { display: none; }
+  .outils button { background: var(--bouton); color: var(--texte); border: 0; border-radius: 8px;
+    min-width: 38px; height: 36px; padding: 0 9px; font-size: 14px; font-weight: 600; }
+  .outils button.on { background: var(--accent); color: #111; }
+  main { position: fixed; left: 0; right: 0; top: calc(48px + var(--haut)); bottom: calc(60px + var(--bas)); }
+  .vue { position: absolute; inset: 0; display: none; }
+  .vue.active { display: block; }
+  #c2d { width: 100%; height: 100%; display: block; touch-action: none; background: #fff; }
+  #c3d { width: 100%; height: 100%; touch-action: none; }
+  #c3d canvas { display: block; touch-action: none; }
+  .astuce { position: absolute; left: 8px; bottom: 8px; background: rgba(15,23,42,.78); color: #e2e8f0;
+    font-size: 12px; padding: 5px 8px; border-radius: 6px; pointer-events: none; transition: opacity .6s; }
+  #msg3d { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; color: #cbd5e1; font-size: 15px; }
+  #vueSurf { overflow-y: auto; -webkit-overflow-scrolling: touch; background: #f8fafc; color: #0f172a; }
+  #surfaces { max-width: 760px; margin: 0 auto; padding: 12px 12px 24px; }
+  #surfaces h2 { font-size: 17px; margin: 18px 0 6px; color: #1e293b; }
+  #surfaces h2:first-child { margin-top: 4px; }
+  #surfaces table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff;
+    box-shadow: 0 1px 3px rgba(0,0,0,.12); border-radius: 6px; overflow: hidden; }
+  #surfaces th, #surfaces td { padding: 6px 7px; border-bottom: 1px solid #e2e8f0; text-align: left; }
+  #surfaces th { background: #1e293b; color: #fff; font-weight: 600; }
+  #surfaces td.n, #surfaces th.n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #surfaces tr.total td { font-weight: 700; background: #fef3c7; }
+  #surfaces tr.sous td { font-weight: 600; background: #f1f5f9; }
+  #surfaces .ok { color: #15803d; font-weight: 700; }
+  #surfaces .ko { color: #b91c1c; font-weight: 700; }
+  #surfaces .env { color: #b45309; font-weight: 700; }
+  #surfaces p.note { font-size: 12px; color: #475569; margin: 6px 2px; line-height: 1.45; }
+  .pastille { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px;
+    vertical-align: -1px; border: 1px solid rgba(0,0,0,.25); }
+  nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; background: var(--barre);
+    padding-bottom: var(--bas); border-top: 1px solid #334155; }
+  nav button { flex: 1; height: 60px; border: 0; background: none; color: #94a3b8; font-size: 13px;
+    font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+  nav button b { font-size: 20px; line-height: 1; }
+  nav button.actif { color: var(--accent); background: #0f172a; }
+  #toast { position: fixed; left: 50%; bottom: calc(72px + var(--bas)); transform: translateX(-50%); z-index: 9;
+    background: #111827; color: #fff; padding: 9px 14px; border-radius: 8px; font-size: 13px; display: none;
+    max-width: 90vw; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
+  @media (max-width: 480px) { .outils button { min-width: 30px; padding: 0 6px; font-size: 12px; } .outils { gap: 3px; } header h1 small { display: none; } }
+</style>
+<script>
+  // Three.js : par CDN dans le navigateur ; copie locale dans l'APK (fonctionne hors connexion).
+  (function () {
+    var C = window.Capacitor;
+    var natif = !!(C && C.isNativePlatform && C.isNativePlatform()) ||
+      (location.protocol === 'https:' && location.hostname === 'localhost') ||
+      /[?&]vendor=local\b/.test(location.search);
+    var base = natif ? './vendor/' : 'https://cdn.jsdelivr.net/npm/three@0.170.0/';
+    var s = document.createElement('script');
+    s.type = 'importmap';
+    s.textContent = JSON.stringify({ imports: {
+      'three': base + 'build/three.module.min.js',
+      'three/addons/': base + 'examples/jsm/'
+    } });
+    document.currentScript.after(s);
+  })();
+</script>
+</head>
+<body>
+<header>
+  <h1 id="titre">Plan maison V2<small>Plain-pied en L · 3 chambres · garage · terrasse</small></h1>
+  <div class="outils" id="outils2d">
+    <button id="bMoins" aria-label="Zoom arrière">−</button>
+    <button id="bPlus" aria-label="Zoom avant">+</button>
+    <button id="bAjuster" aria-label="Ajuster le plan à l'écran">⤢</button>
+    <button id="bMeub" class="on" aria-label="Afficher ou masquer le mobilier">Meubles</button>
+    <button id="bCotes" class="on" aria-label="Afficher ou masquer les cotes">Cotes</button>
+    <button id="bPng" aria-label="Exporter le plan en image PNG">PNG</button>
+  </div>
+  <div class="outils" id="outils3d" hidden>
+    <button id="bToit" aria-label="Afficher ou masquer le toit">Toit</button>
+    <button id="bEtiq" class="on" aria-label="Étiquettes des pièces">Noms</button>
+    <button id="bDessus" aria-label="Vue de dessus">⬇</button>
+    <button id="bRecentrer" aria-label="Recentrer la vue">⟲</button>
+  </div>
+</header>
+
+<main>
+  <section id="vue2d" class="vue active">
+    <canvas id="c2d"></canvas>
+    <div class="astuce" id="astuce2d">1 doigt : déplacer · 2 doigts : zoomer</div>
+  </section>
+  <section id="vue3d" class="vue">
+    <div id="c3d"></div>
+    <div id="msg3d">Chargement de la vue 3D…</div>
+    <div class="astuce" id="astuce3d" style="opacity:0">1 doigt : tourner · 2 doigts : zoomer / déplacer</div>
+  </section>
+  <section id="vueSurf" class="vue"><div id="surfaces"></div></section>
+</main>
+
+<nav>
+  <button data-vue="vue2d" class="actif"><b>📐</b>Plan 2D</button>
+  <button data-vue="vue3d"><b>🏠</b>Vue 3D</button>
+  <button data-vue="vueSurf"><b>📊</b>Surfaces</button>
+</nav>
+<div id="toast"></div>
+
+<script type="module">
+/* =====================================================================
+   CONFIGURATION — toutes les dimensions du projet (en mètres)
+   Modifier une valeur ici met à jour le plan 2D, la 3D, les cotes,
+   les surfaces et les vérifications.
+   ===================================================================== */
+const CONFIG = {
+  projet: {
+    titre: 'MAISON DE PLAIN-PIED EN L — V2',
+    sousTitre: '3 chambres · suite parentale · garage · terrasse abritée',
+    planche: 'Plan de masse et de distribution',
+    echelle: 100, ppp: 200, version: '2.0'
+  },
+  terrain: { largeur: 20.00, profondeur: 26.00, cloture: 0.15, hauteurCloture: 1.80 },
+  // Depuis la rue : cour avant | avancée (garage + terrasse) | corps principal | jardin
+  implantation: { courAvant: 5.00, avancee: 5.80, reculLateral: 2.20 },
+  maison: { largeur: 15.60, profondeur: 9.80, murExt: 0.20, cloison: 0.10, refend: 0.20, hsp: 3.00, soubassement: 0.15 },
+  // Dimensions intérieures (l = largeur sur la façade, p = profondeur)
+  nuit: {
+    largeur: 8.40, pAvant: 3.80, couloir: 1.20,        // la bande arrière prend le reste
+    ch2: 3.50, sde2: 1.60,                             // bande avant ; la chambre 3 prend le reste
+    ch1: 4.10, colonne: 2.30,                          // bande arrière ; la colonne douche prend le reste
+    placard: 0.60, dressing: 1.40, laveMains: 1.50
+  },
+  jour: { cuisine: 3.80, cellier: 1.20, pCuisine: 2.90 }, // séjour et salon prennent le reste
+  garage: { l: 3.60 },
+  ouvertures: {
+    porte: 0.90, porteEntree: 1.00, porteDouche: 0.70, porteService: 0.80, porteGarage: 2.60,
+    fenetre: 1.20, fenetreDouche: 0.60, baie: 2.00,
+    hPorte: 2.10, hGarage: 2.25, allege: 1.00, linteau: 2.20, allegeDouche: 1.60
+  },
+  portail: { largeur: 3.50 }, portillon: { largeur: 1.00 }, allee: { largeur: 1.20 },
+  toit: { debord: 0.40, hauteur: 2.40 }
+};
+
+/* ===================================================================== OUTILS */
+const r2 = v => Math.round(v * 100) / 100;
+const egal = (a, b) => Math.abs(a - b) < 0.0051;
+const fmt = v => r2(v).toFixed(2).replace('.', ',');
+const fmtS = v => fmt(v) + ' m²';
+const $ = s => document.querySelector(s);
+
+/* =====================================================================
+   CALCUL DU PLAN : pièces, murs, ouvertures, meubles, cotes, vérifications
+   Repère : x = largeur (0 = limite gauche vue de la rue), y = profondeur (0 = rue)
+   ===================================================================== */
+function construirePlan(C) {
+  const T = C.terrain, I = C.implantation, M = C.maison, N = C.nuit, J = C.jour, O = C.ouvertures;
+  const e = M.murExt, c = M.cloison, rf = M.refend;
+  const pieces = [], murs = [], ouvertures = [], meubles = [], verifs = [];
+  const piece = (id, nom, x0, y0, x1, y1, couleur, note = '', et = [0, 0], zone = 'maison') => {
+    const p = { id, nom, x0: r2(x0), y0: r2(y0), x1: r2(x1), y1: r2(y1), couleur, zone, note };
+    p.l = r2(p.x1 - p.x0); p.p = r2(p.y1 - p.y0); p.s = r2(p.l * p.p);
+    p.ex = (p.x0 + p.x1) / 2 + et[0]; p.ey = (p.y0 + p.y1) / 2 + et[1];      // position de l'étiquette
+    pieces.push(p); return p;
+  };
+  const mur = (id, x0, y0, x1, y1, t) => {
+    const m = { id, x0: r2(x0), y0: r2(y0), x1: r2(x1), y1: r2(y1), t };
+    m.horiz = (m.x1 - m.x0) >= (m.y1 - m.y0); murs.push(m);
+  };
+  const ouv = (type, mur, centre, l, o) => ouvertures.push({ mur, type, a: r2(centre - l / 2), b: r2(centre + l / 2), l, ...o });
+  // sens : +1 = s'ouvre vers les x / y croissants ; ch : charnière au début (0) ou à la fin (1)
+  const porte = (m, ctr, l, sens, ch, nom, o = {}) => ouv('porte', m, ctr, l, { sens, ch, nom, ...o });
+  const libre = (m, ctr, l, nom) => ouv('porte', m, ctr, l, { nom, libre: true });       // passage sans porte
+  const fenetre = (m, ctr, l, allege, nom) => ouv('fenetre', m, ctr, l, { allege, nom });
+  // Meuble : rectangle, hauteur, type (symbole 2D)
+  const meuble = (t, x0, y0, x1, y1, h, o = {}) => meubles.push({ t, x0: r2(x0), y0: r2(y0), x1: r2(x1), y1: r2(y1), h, ...o });
+
+  const K = { salon: '#f5e6c8', cuisine: '#f8d9a6', rang: '#eedcb8', couloir: '#ece6da', placard: '#d9cbb0',
+    chambre: '#d7e6f5', parent: '#c9dcf2', eau: '#c8ecef', dressing: '#e9def3', garage: '#dcdcdc' };
+
+  /* ---------- Trame ---------- */
+  const X0 = I.reculLateral, X1 = r2(X0 + M.largeur), G0 = I.courAvant, Y0 = r2(G0 + I.avancee), Y1 = r2(Y0 + M.profondeur);
+  const ix0 = r2(X0 + e), ix1 = r2(X1 - e), iy0 = r2(Y0 + e), iy1 = r2(Y1 - e);
+  const xw = r2(ix0 + N.largeur), xj = r2(xw + rf);                          // refend nuit / jour
+  const yf = r2(iy0 + N.pAvant), yc0 = r2(yf + c), yc1 = r2(yc0 + N.couloir), yb = r2(yc1 + c);
+  // Bande avant : chambre 2 | salle d'eau 2 | chambre 3
+  const xa1 = r2(ix0 + N.ch2), xs0 = r2(xa1 + c), xs1 = r2(xs0 + N.sde2), xt0 = r2(xs1 + c);
+  // Bande arrière : chambre 1 | placard + dressing + salle d'eau 1 | lave-mains + douche
+  const xp1 = r2(ix0 + N.ch1), xk0 = r2(xp1 + c), xk1 = r2(xk0 + N.colonne), xd0 = r2(xk1 + c);
+  const yp1 = r2(yb + N.placard), yr0 = r2(yp1 + c), yr1 = r2(yr0 + N.dressing), ye0 = r2(yr1 + c);
+  const yl1 = r2(yb + N.laveMains), yd0 = r2(yl1 + c);
+  // Zone jour : séjour (entrée) | cellier + cuisine, salon à l'arrière
+  const xq0 = r2(ix1 - J.cuisine), xq = r2(xq0 - c);
+  const yg1 = r2(iy0 + J.cellier), yq0 = r2(yg1 + c), yq1 = r2(yq0 + J.pCuisine), ys0 = r2(yq1 + c);
+  // Avancée : garage à droite, terrasse à gauche
+  const gx0 = r2(ix1 - C.garage.l), GX0 = r2(gx0 - e), gy0 = r2(G0 + e);
+
+  /* ---------- Pièces ---------- */
+  const salon = piece('salon', 'Salon', xj, ys0, ix1, iy1, K.salon, 'ouvert sur le séjour et le jardin', [1.9, -1.95]);
+  const sejour = piece('sejour', 'Séjour / repas', xj, iy0, xq, ys0, K.salon, 'entrée par la terrasse', [0, 1.6]);
+  const cuisine = piece('cuisine', 'Cuisine', xq0, yq0, ix1, yq1, K.cuisine, 'ouverte sur le séjour', [0.1, 0]);
+  const cellier = piece('cellier', 'Rangement', xq0, iy0, ix1, yg1, K.rang, 'coin de rangement, entre garage et cuisine', [0.75, 0.12]);
+  const couloir = piece('couloir', 'Couloir', ix0, yc0, xw, yc1, K.couloir, 'éclairé par une fenêtre');
+  const placard = piece('placard', 'Placard', xk0, yb, xk1, yp1, K.placard, 'intégré au couloir, portes coulissantes');
+  const ch1 = piece('ch1', 'Chambre 1', ix0, yb, xp1, iy1, K.parent, 'suite parentale', [0.95, 1.45]);
+  const dressing = piece('dressing', 'Dressing', xk0, yr0, xk1, yr1, K.dressing, 'suite parentale', [-0.25, -0.05]);
+  const sde1 = piece('sde1', 'WC / salle d\'eau 1', xk0, ye0, xk1, iy1, K.eau, 'suite parentale', [-0.3, 0]);
+  const lave = piece('lave', 'Lave-mains', xd0, yb, xw, yl1, K.eau, 'sas de la douche, place du lave-linge', [-0.28, 0.08]);
+  const douche = piece('douche', 'Douche / WC', xd0, yd0, xw, iy1, K.eau, 'commune, par le couloir', [-0.15, 0.1]);
+  const ch2 = piece('ch2', 'Chambre 2', ix0, iy0, xa1, yf, K.chambre, '', [0.3, 0.05]);
+  const sde2 = piece('sde2', 'WC / salle d\'eau 2', xs0, iy0, xs1, yf, K.eau, 'accès par la chambre 2', [0, 1.05]);
+  const ch3 = piece('ch3', 'Chambre 3', xt0, iy0, xw, yf, K.chambre, '', [0.1, 0.05]);
+  const garage = piece('garage', 'Garage', gx0, gy0, ix1, Y0, K.garage, 'accès direct au rangement', [0, 2.25], 'garage');
+
+  /* ---------- Murs ---------- */
+  mur('mF', X0, Y0, X1, iy0, 'ext'); mur('mB', X0, iy1, X1, Y1, 'ext');
+  mur('mL', X0, iy0, ix0, iy1, 'ext'); mur('mR', ix1, iy0, X1, iy1, 'ext');
+  mur('gF', GX0, G0, X1, gy0, 'ext'); mur('gL', GX0, gy0, gx0, Y0, 'ext'); mur('gR', ix1, gy0, X1, Y0, 'ext');
+  mur('mW', xw, iy0, xj, iy1, 'rf');
+  mur('cF', ix0, yf, xw, yc0, 'cl'); mur('cB', ix0, yc1, xw, yb, 'cl');
+  mur('c1', xa1, iy0, xs0, yf, 'cl'); mur('c2', xs1, iy0, xt0, yf, 'cl');
+  mur('c3', xp1, yb, xk0, iy1, 'cl'); mur('c4', xk1, yb, xd0, iy1, 'cl');
+  mur('c5', xk0, yp1, xk1, yr0, 'cl'); mur('c6', xk0, yr1, xk1, ye0, 'cl'); mur('c7', xd0, yl1, xw, yd0, 'cl');
+  mur('c8', xq, iy0, xq0, ys0, 'cl'); mur('c9', xq0, yg1, ix1, yq0, 'cl'); mur('c10', xq0, yq1, ix1, ys0, 'cl');
+
+  /* ---------- Portes et fenêtres ---------- */
+  const xm = r2(xj + 0.75), xGar = r2((gx0 + ix1) / 2);
+  porte('gF', xGar, O.porteGarage, +1, 0, 'Garage', { sect: true });
+  porte('mF', xm, O.porteEntree, +1, 0, 'Entrée');
+  porte('mF', r2(gx0 + 0.60), O.porteService, +1, 0, 'Garage / rangement');
+  porte('c9', r2(xq0 + 0.70), O.porteService, +1, 0, 'Rangement / cuisine');
+  libre('c8', r2(yq0 + 1.50), 1.20, 'Cuisine');
+  libre('mW', r2((yc0 + yc1) / 2), 1.00, 'Couloir');
+  porte('cF', r2(xa1 - 0.65), O.porte, -1, 1, 'Chambre 2');
+  porte('cF', r2(xt0 + 0.65), O.porte, -1, 0, 'Chambre 3');
+  porte('cB', r2(xp1 - 0.65), O.porte, +1, 1, 'Chambre 1');
+  porte('cB', r2((xk0 + xk1) / 2), 2.10, +1, 0, 'Placard', { coul: true });
+  porte('cB', r2(xd0 + 0.50), O.porteService, +1, 0, 'Lave-mains');
+  porte('c7', r2(xd0 + 0.50), O.porteDouche, +1, 0, 'Douche / WC');
+  porte('c1', r2(iy0 + 1.70), O.porteDouche, -1, 0, 'Salle d\'eau 2');
+  porte('c3', r2((yr0 + yr1) / 2 + 0.05), O.porteDouche, -1, 0, 'Dressing');
+  porte('c3', r2(ye0 + 0.60), O.porteDouche, -1, 1, 'Salle d\'eau 1');
+  fenetre('mF', r2(ix0 + 1.60), O.fenetre, O.allege, 'Chambre 2');
+  fenetre('mF', r2((xs0 + xs1) / 2), O.fenetreDouche, O.allegeDouche, 'Salle d\'eau 2');
+  fenetre('mF', r2(xt0 + 1.60), O.fenetre, O.allege, 'Chambre 3');
+  fenetre('mF', r2(xq - 0.70), 1.00, O.allege, 'Séjour');
+  fenetre('mL', r2(iy0 + 0.50), 0.80, O.allege, 'Chambre 2');
+  fenetre('mL', r2((yc0 + yc1) / 2), O.fenetreDouche, O.allege, 'Couloir');
+  fenetre('mL', r2(yb + 0.65), 0.80, O.allege, 'Chambre 1');
+  fenetre('mB', r2(ix0 + 2.50), O.fenetre, O.allege, 'Chambre 1');
+  fenetre('mB', r2(xk0 + 0.60), O.fenetreDouche, O.allegeDouche, 'Salle d\'eau 1');
+  fenetre('mB', r2(xd0 + 0.50), O.fenetreDouche, O.allegeDouche, 'Douche');
+  fenetre('mB', r2(xj + 1.60), O.baie, 0, 'Salon (baie)');
+  fenetre('mB', r2(ix1 - 1.60), O.baie, 0, 'Salon (baie)');
+  fenetre('mR', r2(ys0 + 0.80), 1.00, O.allege, 'Salon');
+  fenetre('mR', r2(yq0 + 1.45), O.fenetre, O.allege, 'Cuisine');
+  fenetre('mR', r2((iy0 + yg1) / 2), O.fenetreDouche, O.allegeDouche, 'Rangement');
+  fenetre('gR', r2((gy0 + Y0) / 2), O.fenetreDouche, O.allegeDouche, 'Garage');
+
+  /* ---------- Mobilier (à l'échelle) ---------- */
+  // Chambre 1
+  meuble('lit', ix0, yb + 1.45, ix0 + 2.0, yb + 3.05, 0.5, { tete: 'g', coul: '#7c9cc4' });
+  meuble('bois', ix0, yb + 1.05, ix0 + 0.4, yb + 1.4, 0.45); meuble('bois', ix0, yb + 3.1, ix0 + 0.4, yb + 3.45, 0.45);
+  // Dressing, placard
+  meuble('penderie', xk1 - 0.55, yr0, xk1, yr1, 2.2); meuble('penderie', xk0 + 0.2, yr0, xk1 - 0.55, yr0 + 0.35, 2.2);
+  // Salle d'eau 1
+  meuble('douche', xk1 - 1.0, iy1 - 1.2, xk1, iy1, 0.06); meuble('wc', xk0 + 0.4, iy1 - 0.68, xk0 + 0.8, iy1, 0.42, { mur: 'h' });
+  meuble('lavabo', xk1 - 1.0, ye0, xk1 - 0.2, ye0 + 0.45, 0.85);
+  // Lave-mains et douche commune
+  meuble('machine', xw - 0.6, yb + 0.05, xw, yb + 0.65, 0.85); meuble('lavabo', xw - 0.45, yb + 0.8, xw, yb + 1.4, 0.85);
+  meuble('douche', xw - 0.9, iy1 - 0.9, xw, iy1, 0.06); meuble('wc', xd0 + 0.3, iy1 - 0.68, xd0 + 0.7, iy1, 0.42, { mur: 'h' });
+  meuble('lavabo', xw - 0.45, yd0 + 0.75, xw, yd0 + 1.35, 0.85);
+  // Chambre 2 et salle d'eau 2
+  meuble('lit', ix0, iy0 + 1.0, ix0 + 1.95, iy0 + 2.4, 0.5, { tete: 'g', coul: '#8bb38a' });
+  meuble('armoire', ix0 + 0.1, yf - 0.6, ix0 + 1.9, yf, 2.1); meuble('bois', xa1 - 1.0, iy0, xa1, iy0 + 0.55, 0.75);
+  meuble('douche', xs0, iy0, xs1, iy0 + 0.9, 0.06); meuble('wc', xs1 - 0.68, iy0 + 1.1, xs1, iy0 + 1.5, 0.42, { mur: 'd' });
+  meuble('lavabo', xs1 - 0.45, iy0 + 1.7, xs1, iy0 + 2.3, 0.85);
+  // Chambre 3
+  meuble('lit', xw - 1.95, iy0 + 0.9, xw, iy0 + 2.3, 0.5, { tete: 'd', coul: '#d39a6a' });
+  meuble('armoire', xw - 1.6, yf - 0.6, xw, yf, 2.1); meuble('bois', xt0, iy0 + 0.2, xt0 + 0.55, iy0 + 1.2, 0.75);
+  // Séjour : table 6 places
+  meuble('table', xj + 0.9, iy0 + 1.75, xj + 1.8, iy0 + 3.35, 0.75);
+  for (const k of [0, 1, 2]) for (const x of [xj + 0.5, xj + 1.82]) meuble('chaise', x, iy0 + 1.82 + k * 0.52, x + 0.38, iy0 + 2.2 + k * 0.52, 0.45);
+  // Salon
+  meuble('tapis', xj + 2.7, ys0 + 1.3, xj + 5.0, ys0 + 4.0, 0.02);
+  meuble('canape', xj + 1.8, ys0 + 1.5, xj + 2.7, ys0 + 3.8, 0.42, { dos: 'g' });
+  meuble('table', xj + 3.35, ys0 + 2.1, xj + 3.95, ys0 + 3.2, 0.38);
+  meuble('canape', xj + 3.2, ys0 + 0.35, xj + 4.05, ys0 + 1.15, 0.42, { dos: 'b' });
+  meuble('bois', ix1 - 0.42, ys0 + 1.75, ix1, ys0 + 3.55, 0.5); meuble('tv', ix1 - 0.25, ys0 + 1.95, ix1 - 0.18, ys0 + 3.35, 1.35, { z: 0.6 });
+  // Cuisine en L et rangement
+  meuble('plan', xq0 + 0.75, yq1 - 0.6, ix1, yq1, 0.9); meuble('plan', ix1 - 0.6, yq0 + 0.5, ix1, yq1 - 0.6, 0.9);
+  meuble('plaque', xq0 + 1.55, yq1 - 0.53, xq0 + 2.15, yq1 - 0.07, 0.92); meuble('evier', ix1 - 0.52, yq0 + 1.05, ix1 - 0.1, yq0 + 1.75, 0.92);
+  meuble('frigo', xq0 + 0.05, yq1 - 0.65, xq0 + 0.7, yq1, 1.8);
+  meuble('armoire', xq0 + 1.5, iy0, ix1, iy0 + 0.35, 2.0);
+
+  /* ---------- Extérieurs ---------- */
+  const portail = { a: r2(xGar - C.portail.largeur / 2), b: r2(xGar + C.portail.largeur / 2) };
+  const acces = { x0: portail.a, x1: portail.b, y0: 0, y1: G0 };
+  const portillon = { a: r2(xm - C.portillon.largeur / 2), b: r2(xm + C.portillon.largeur / 2) };
+  const allee = { x0: r2(xm - C.allee.largeur / 2), x1: r2(xm + C.allee.largeur / 2), y0: 0, y1: G0 };
+  const terrasse = { x0: xw, x1: GX0, y0: G0, y1: Y0 };
+  const ec = T.cloture;
+  const cloture = [
+    [0, 0, portillon.a, ec], [portillon.b, 0, portail.a, ec], [portail.b, 0, T.largeur, ec],
+    [0, ec, ec, r2(T.profondeur - ec)], [r2(T.largeur - ec), ec, T.largeur, r2(T.profondeur - ec)],
+    [0, r2(T.profondeur - ec), T.largeur, T.profondeur]
+  ].map(s => s.map(r2));
+  const contour = [[X0, Y0], [GX0, Y0], [GX0, G0], [X1, G0], [X1, Y1], [X0, Y1]];
+
+  /* ---------- Chaînes de cotes ---------- */
+  const murOuv = id => ouvertures.filter(o => o.mur === id).sort((a, b) => a.a - b.a);
+  const chaineOuv = (id, d, f) => [d, ...murOuv(id).flatMap(o => [o.a, o.b]), f];
+  const uniq = arr => [...new Set(arr.map(r2))].sort((a, b) => a - b);
+  const q = {
+    terrainL: { o: 'h', pts: [0, X0, X1, T.largeur], at: r2(T.profondeur + 1), de: T.profondeur },
+    terrainL2: { o: 'h', pts: [0, T.largeur], at: r2(T.profondeur + 2), de: T.profondeur, fort: true },
+    rue: { o: 'h', pts: uniq([0, portillon.a, portillon.b, portail.a, portail.b, T.largeur]), at: -2.6, de: 0 },
+    terrainP: { o: 'v', pts: [0, G0, Y0, Y1, T.profondeur], at: r2(T.largeur + 1), de: T.largeur },
+    terrainP2: { o: 'v', pts: [0, T.profondeur], at: r2(T.largeur + 2), de: T.largeur, fort: true },
+    avantO: { o: 'h', pts: uniq([X0, ...murOuv('mF').filter(o => o.b < xw).flatMap(o => [o.a, o.b]), xj]), at: r2(Y0 - 0.45), de: Y0 },
+    avant: { o: 'h', pts: uniq([X0, ix0, xa1, xs0, xs1, xt0, xw, xj]), at: r2(Y0 - 1.05), de: Y0 },
+    garageL: { o: 'h', pts: uniq([xw, GX0, gx0, ix1, X1]), at: r2(G0 - 0.95), de: G0 },
+    garageO: { o: 'h', pts: chaineOuv('gF', GX0, X1), at: r2(G0 - 0.4), de: G0 },
+    arriereO: { o: 'h', pts: chaineOuv('mB', X0, X1), at: r2(Y1 + 0.45), de: Y1 },
+    arriere: { o: 'h', pts: uniq([X0, ix0, xp1, xk0, xk1, xd0, xw, xj, ix1, X1]), at: r2(Y1 + 1.05), de: Y1 },
+    total: { o: 'h', pts: [X0, X1], at: r2(Y1 + 1.65), de: Y1 },
+    gaucheO: { o: 'v', pts: chaineOuv('mL', Y0, Y1), at: r2(X0 - 0.45), de: X0 },
+    gauche: { o: 'v', pts: uniq([Y0, iy0, yf, yc0, yc1, yb, iy1, Y1]), at: r2(X0 - 1.05), de: X0 },
+    gauche2: { o: 'v', pts: [Y0, Y1], at: r2(X0 - 1.65), de: X0 },
+    droiteO: { o: 'v', pts: uniq([G0, ...murOuv('gR').flatMap(o => [o.a, o.b]), ...murOuv('mR').flatMap(o => [o.a, o.b]), Y1]), at: r2(X1 + 0.45), de: X1 },
+    droite: { o: 'v', pts: uniq([G0, gy0, Y0, iy0, yg1, yq0, yq1, ys0, iy1, Y1]), at: r2(X1 + 1.05), de: X1 },
+    droite2: { o: 'v', pts: [G0, Y1], at: r2(X1 + 1.65), de: X1 }
+  };
+  const cotes = Object.values(q);
+
+  /* ---------- Vérifications ---------- */
+  const somme = p => r2(p[p.length - 1] - p[0]);
+  const detail = p => p.slice(1).map((v, i) => fmt(v - p[i])).join(' + ');
+  const vC = (libelle, p, attendu) => verifs.push({ libelle, calcul: detail(p), valeur: somme(p), attendu: r2(attendu), ok: egal(somme(p), attendu) });
+  const vN = (libelle, calcul, valeur) => verifs.push({ libelle, calcul, valeur, attendu: 0, ok: valeur === 0, entier: true });
+  vC('Terrain : profondeur', q.terrainP.pts, T.profondeur); vC('Terrain : largeur', q.terrainL.pts, T.largeur);
+  vC('Façade sur rue', q.rue.pts, T.largeur); vC('Corps principal : largeur', q.arriere.pts, M.largeur);
+  vC('Corps principal : profondeur', q.gauche.pts, M.profondeur); vC('Côté garage : profondeur', q.droite.pts, I.avancee + M.profondeur);
+  const emprise = r2(M.largeur * M.profondeur + (X1 - GX0) * I.avancee);
+  const aP = r2(pieces.reduce((s, p) => s + p.s, 0)), aM = r2(murs.reduce((s, m) => s + (m.x1 - m.x0) * (m.y1 - m.y0), 0));
+  verifs.push({ libelle: 'Aucun vide : pièces + murs = emprise', calcul: `${fmt(aP)} + ${fmt(aM)}`, valeur: r2(aP + aM), attendu: emprise, ok: Math.abs(aP + aM - emprise) < 0.03 });
+  const croise = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0.005 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 0.005;
+  const paires = (l, m) => { let n = 0; l.forEach((a, i) => (m || l.slice(i + 1)).forEach(b => { if (croise(a, b)) n++; })); return n; };
+  vN('Aucun chevauchement pièces / murs', `${pieces.length + murs.length} éléments`, paires([...pieces, ...murs]));
+  const mu = id => murs.find(m => m.id === id);
+  vN('Ouvertures dans leurs murs', `${ouvertures.length} ouvertures`, ouvertures.filter(o => { const m = mu(o.mur); return o.a < (m.horiz ? m.x0 : m.y0) - 0.001 || o.b > (m.horiz ? m.x1 : m.y1) + 0.001; }).length);
+  // Débattement des portes (carré balayé par le vantail)
+  const debat = ouvertures.filter(o => o.type === 'porte' && !o.libre && !o.sect && !o.coul).map(o => {
+    const m = mu(o.mur), f = m.horiz ? (o.sens > 0 ? m.y1 : m.y0) : (o.sens > 0 ? m.x1 : m.x0), g = f + o.sens * o.l;
+    return m.horiz ? { x0: o.a, x1: o.b, y0: Math.min(f, g), y1: Math.max(f, g), nom: o.nom } : { y0: o.a, y1: o.b, x0: Math.min(f, g), x1: Math.max(f, g), nom: o.nom };
+  });
+  vN('Portes : aucun vantail n\'en heurte un autre', `${debat.length} portes battantes`, paires(debat));
+  const solides = meubles.filter(m => !['tapis', 'tv', 'plaque', 'evier'].includes(m.t));
+  vN('Portes : aucun meuble dans le débattement', `${solides.length} meubles`, paires(debat, solides));
+  vN('Meubles : ni mur ni autre meuble traversé', `${solides.length} meubles`, paires(solides) + paires(solides, murs));
+  // Chaque pièce d'eau et chaque chambre a une fenêtre sur l'extérieur
+  const aFen = p => ouvertures.some(o => { if (o.type !== 'fenetre') return false; const m = mu(o.mur), k = (o.a + o.b) / 2;
+    return m.horiz ? (k > p.x0 && k < p.x1 && (egal(m.y1, p.y0) || egal(m.y0, p.y1))) : (k > p.y0 && k < p.y1 && (egal(m.x1, p.x0) || egal(m.x0, p.x1))); });
+  const aAerer = [salon, sejour, cuisine, cellier, couloir, ch1, ch2, ch3, sde1, sde2, douche, garage];
+  vN('Pièces sans fenêtre extérieure', `${aAerer.length} pièces contrôlées`, aAerer.filter(p => !aFen(p)).length);
+
+  const programme = [
+    ['Salon / séjour', [salon, sejour]], ['Cuisine avec un petit coin de rangement', [cuisine, cellier]],
+    ['Couloir avec placard intégré', [couloir, placard]], ['Douche / WC', [douche, lave]],
+    ['Chambre avec WC / salle d\'eau / dressing', [ch1, sde1, dressing]], ['Chambre avec WC et salle d\'eau', [ch2, sde2]],
+    ['Chambre', [ch3]], ['Garage', [garage]], ['Terrasse', [{ nom: 'Terrasse couverte', s: r2((terrasse.x1 - terrasse.x0) * (terrasse.y1 - terrasse.y0)) }]]
+  ];
+  return { C, pieces, murs, ouvertures, meubles, cotes, verifs, programme, cloture, contour, emprise,
+    maison: { x0: X0, y0: Y0, x1: X1, y1: Y1 }, avant: { x0: xw, y0: G0, x1: X1, y1: Y0 }, bloc: { x0: GX0, y0: G0, x1: X1, y1: Y0 },
+    garage, acces, portail, portillon, allee, terrasse, xm,
+    bornes: { x0: -3.6, y0: -10.4, x1: T.largeur + 3.6, y1: T.profondeur + 4.0 } };
+}
+
+const PLAN = construirePlan(CONFIG);
+
+/* =====================================================================
+   VUE 2D — dessin sur canvas (cotes, portes, fenêtres, cartouche)
+   ===================================================================== */
+const canvas = $('#c2d');
+const vue = { s: 20, ox: 0, oy: 0, cotes: true, meubles: true };
+let W = 0, H = 0, DPR = 1;
+
+function dessinerPlan(ctx, v, opts) {
+  const { s, ox, oy } = v;
+  const D = opts.dpr;
+  const pl = PLAN, C = pl.C, T = C.terrain;
+  // monde → écran : X = ox + x*s ; Y = oy - y*s
+  const sx = x => ox + x * s, sy = y => oy - y * s;
+  const monde = () => ctx.setTransform(s * D, 0, 0, -s * D, ox * D, oy * D);
+  const ecran = () => ctx.setTransform(D, 0, 0, D, 0, 0);
+  const lw = px => px / s;
+  const rect = (x0, y0, x1, y1) => ctx.rect(x0, y0, x1 - x0, y1 - y0);
+  const fillR = (x0, y0, x1, y1, col) => { ctx.fillStyle = col; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); };
+  const strokeR = (x0, y0, x1, y1, col, px) => { ctx.strokeStyle = col; ctx.lineWidth = lw(px); ctx.strokeRect(x0, y0, x1 - x0, y1 - y0); };
+  const ligne = (x0, y0, x1, y1, col, px, tirets) => {
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.strokeStyle = col; ctx.lineWidth = lw(px);
+    ctx.setLineDash(tirets ? tirets.map(t => t / s) : []); ctx.stroke(); ctx.setLineDash([]);
+  };
+  // Texte en coordonnées monde, taille en mètres
+  const texte = (str, x, y, taille, o = {}) => {
+    const px = taille * s;
+    if (px < (opts.minTexte ?? 3.2)) return 0;
+    ecran();
+    ctx.save();
+    ctx.translate(sx(x), sy(y));
+    if (o.rot) ctx.rotate(o.rot);
+    ctx.font = `${o.gras ? '700' : '400'} ${px}px ${o.police || 'Arial, Helvetica, sans-serif'}`;
+    ctx.textAlign = o.align || 'center'; ctx.textBaseline = o.base || 'middle';
+    const w = ctx.measureText(str).width;
+    if (o.fond) {
+      ctx.fillStyle = o.fond;
+      const ax = ctx.textAlign === 'left' ? 0 : ctx.textAlign === 'right' ? -w : -w / 2;
+      ctx.fillRect(ax - px * 0.25, -px * 0.62, w + px * 0.5, px * 1.24);
+    }
+    ctx.fillStyle = o.couleur || '#111';
+    ctx.fillText(str, 0, 0);
+    ctx.restore();
+    monde();
+    return w / s;
+  };
+  const largeurTexte = (str, taille) => { ecran(); ctx.font = `400 ${taille * s}px Arial, Helvetica, sans-serif`; const w = ctx.measureText(str).width / s; monde(); return w; };
+
+  ecran();
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, opts.W, opts.H);
+  monde();
+
+  // ---------- Rue, terrain ----------
+  fillR(-3.6, -2.0, T.largeur + 3.6, 0, '#cfd3d8');
+  ligne(-3.6, -2.0, T.largeur + 3.6, -2.0, '#9aa0a6', 1);
+  for (let x = -3; x < T.largeur + 3.6; x += 2) ligne(x, -1.0, x + 1, -1.0, '#ffffff', 2);
+  texte('RUE', 5, -1.45, 0.45, { gras: true, couleur: '#4b5563' });
+  fillR(0, 0, T.largeur, T.profondeur, '#e4f1dc');
+  // Revêtements extérieurs
+  const ac = pl.acces, ga = pl.garage;
+  fillR(ac.x0, ac.y0, ac.x1, ac.y1, '#d9d6cf');                   // accès voiture jusqu'au garage
+  fillR(pl.allee.x0, pl.allee.y0, pl.allee.x1, pl.allee.y1, '#eadcc0');   // allée piétonne
+  for (let y = 0.6; y < pl.allee.y1; y += 0.6) ligne(pl.allee.x0, y, pl.allee.x1, y, '#cdb991', 0.6);
+  const te = pl.terrasse;
+  fillR(te.x0, te.y0, te.x1, te.y1, '#efe3cf');
+  for (let x = te.x0 + 0.5; x < te.x1; x += 0.5) ligne(x, te.y0, x, te.y1, '#e0cfb0', 0.5);
+  strokeR(te.x0, te.y0, te.x1, te.y1, '#8b7355', 1);
+  // Poteaux de la terrasse couverte
+  for (const px of poteauxTerrasse()) fillR(px - 0.125, te.y0, px + 0.125, te.y0 + 0.25, '#555');
+  // Débord de toiture (tirets)
+  const db = C.toit.debord;
+  const mm = pl.maison, av = pl.avant;
+  ctx.beginPath(); [[mm.x0 - db, mm.y0 - db], [av.x0 - db, mm.y0 - db], [av.x0 - db, av.y0 - db], [mm.x1 + db, av.y0 - db], [mm.x1 + db, mm.y1 + db], [mm.x0 - db, mm.y1 + db]].forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.closePath();
+  ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = lw(1); ctx.setLineDash([6 / s, 4 / s]); ctx.stroke(); ctx.setLineDash([]);
+
+  // ---------- Clôture, portail, portillon ----------
+  for (const [x0, y0, x1, y1] of pl.cloture) fillR(x0, y0, x1, y1, '#5b5b5b');
+  const ec = T.cloture;
+  const battant = (xh, l, sens) => { // battant de portail (vers l'intérieur du terrain)
+    const xb = xh + sens * l;
+    ligne(xh, ec, xh, ec + l, '#1f2937', 1.6);
+    ctx.beginPath(); ctx.arc(xh, ec, l, sens > 0 ? 0 : Math.PI, Math.PI / 2, sens < 0);
+    ctx.strokeStyle = '#6b7280'; ctx.lineWidth = lw(0.8); ctx.setLineDash([4 / s, 3 / s]); ctx.stroke(); ctx.setLineDash([]);
+    return xb;
+  };
+  const lp = (pl.portail.b - pl.portail.a) / 2;
+  battant(pl.portail.a, lp, +1); battant(pl.portail.b, lp, -1);
+  battant(pl.portillon.a, pl.portillon.b - pl.portillon.a, +1);
+  fillR(pl.portail.a - 0.1, 0, pl.portail.a, 0.25, '#222'); fillR(pl.portail.b, 0, pl.portail.b + 0.1, 0.25, '#222');
+  fillR(pl.portillon.a - 0.1, 0, pl.portillon.a, 0.25, '#222'); fillR(pl.portillon.b, 0, pl.portillon.b + 0.1, 0.25, '#222');
+
+  // ---------- Pièces ----------
+  for (const p of pl.pieces) fillR(p.x0, p.y0, p.x1, p.y1, p.couleur);
+  // Carrelage des douches
+  for (const p of pl.pieces.filter(p => ['douche', 'sde1', 'sde2', 'lave'].includes(p.id))) {
+    for (let x = p.x0 + 0.3; x < p.x1; x += 0.3) ligne(x, p.y0, x, p.y1, '#a7d8dd', 0.4);
+    for (let y = p.y0 + 0.3; y < p.y1; y += 0.3) ligne(p.x0, y, p.x1, y, '#a7d8dd', 0.4);
+  }
+
+  dessinerVoiture2D(ctx, (ga.x0 + ga.x1) / 2, ga.y0 + 2.3, lw);
+  if (v.meubles) for (const m of pl.meubles) dessinerMeuble(ctx, m, lw);
+
+  // ---------- Murs ----------
+  for (const m of pl.murs) {
+    fillR(m.x0, m.y0, m.x1, m.y1, m.t === 'cl' ? '#4b5563' : '#1f2937');
+    if (m.t !== 'cl') { // hachures des murs porteurs
+      ctx.save(); ctx.beginPath(); rect(m.x0, m.y0, m.x1, m.y1); ctx.clip();
+      ctx.beginPath();
+      const L = Math.max(m.x1 - m.x0, m.y1 - m.y0) + 1;
+      for (let k = -L; k < L; k += 0.12) { ctx.moveTo(m.x0 + k, m.y0); ctx.lineTo(m.x0 + k + 1, m.y0 + 1); }
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = lw(0.6); ctx.stroke(); ctx.restore();
+    }
+  }
+  // ---------- Ouvertures ----------
+  for (const o of pl.ouvertures) {
+    const m = pl.murs.find(w => w.id === o.mur);
+    const sol = '#ffffff';
+    if (m.horiz) {
+      fillR(o.a, m.y0 - 0.002, o.b, m.y1 + 0.002, sol);
+      ligne(o.a, m.y0, o.a, m.y1, '#111', 1.2); ligne(o.b, m.y0, o.b, m.y1, '#111', 1.2);
+    } else {
+      fillR(m.x0 - 0.002, o.a, m.x1 + 0.002, o.b, sol);
+      ligne(m.x0, o.a, m.x1, o.a, '#111', 1.2); ligne(m.x0, o.b, m.x1, o.b, '#111', 1.2);
+    }
+    if (o.type === 'fenetre') {
+      if (m.horiz) {
+        strokeR(o.a, m.y0, o.b, m.y1, '#111', 0.9);
+        const t = m.y1 - m.y0;
+        ligne(o.a, m.y0 + t * 0.4, o.b, m.y0 + t * 0.4, '#2563eb', 1.1); ligne(o.a, m.y0 + t * 0.6, o.b, m.y0 + t * 0.6, '#2563eb', 1.1);
+      } else {
+        strokeR(m.x0, o.a, m.x1, o.b, '#111', 0.9);
+        const t = m.x1 - m.x0;
+        ligne(m.x0 + t * 0.4, o.a, m.x0 + t * 0.4, o.b, '#2563eb', 1.1); ligne(m.x0 + t * 0.6, o.a, m.x0 + t * 0.6, o.b, '#2563eb', 1.1);
+      }
+    } else {
+      // Porte : vantail + arc d'ouverture (porte de garage sectionnelle : rail en tirets)
+      const l = o.b - o.a;
+      ctx.strokeStyle = '#111';
+      if (o.libre) {
+        if (m.horiz) { ligne(o.a, m.y0, o.b, m.y0, '#9ca3af', 0.7, [3, 3]); ligne(o.a, m.y1, o.b, m.y1, '#9ca3af', 0.7, [3, 3]); }
+        else { ligne(m.x0, o.a, m.x0, o.b, '#9ca3af', 0.7, [3, 3]); ligne(m.x1, o.a, m.x1, o.b, '#9ca3af', 0.7, [3, 3]); }
+      } else if (o.coul) {
+        const k = (o.a + o.b) / 2, t = m.y1 - m.y0;
+        fillR(o.a, m.y0 + t * 0.12, k + 0.04, m.y0 + t * 0.42, '#7c5a34'); fillR(k - 0.04, m.y0 + t * 0.58, o.b, m.y0 + t * 0.88, '#7c5a34');
+      } else if (o.sect) {
+        ligne(o.a, m.y1 + 0.05, o.b, m.y1 + 0.05, '#111', 1.6);
+        ctx.beginPath(); rect(o.a + 0.05, m.y1 + 0.1, o.b - 0.05, m.y1 + 2.3);
+        ctx.strokeStyle = '#6b7280'; ctx.lineWidth = lw(0.8); ctx.setLineDash([5 / s, 4 / s]); ctx.stroke(); ctx.setLineDash([]);
+      } else if (m.horiz) {
+        const face = o.sens > 0 ? m.y1 : m.y0;
+        const hx = o.ch === 0 ? o.a : o.b, autre = o.ch === 0 ? o.b : o.a;
+        ligne(hx, face, hx, face + o.sens * l, '#111', 1.8);
+        const a0 = Math.atan2(o.sens * l, 0), a1 = Math.atan2(0, autre - hx);
+        ctx.beginPath(); ctx.arc(hx, face, l, a0, a1, arcInverse(a0, a1)); ctx.lineWidth = lw(0.8); ctx.strokeStyle = '#444'; ctx.stroke();
+      } else {
+        const face = o.sens > 0 ? m.x1 : m.x0;
+        const hy = o.ch === 0 ? o.a : o.b, autre = o.ch === 0 ? o.b : o.a;
+        ligne(face, hy, face + o.sens * l, hy, '#111', 1.8);
+        const a0 = Math.atan2(0, o.sens * l), a1 = Math.atan2(autre - hy, 0);
+        ctx.beginPath(); ctx.arc(face, hy, l, a0, a1, arcInverse(a0, a1)); ctx.lineWidth = lw(0.8); ctx.strokeStyle = '#444'; ctx.stroke();
+      }
+    }
+  }
+  // Largeur des portes (côté opposé à l'ouverture)
+  const dejaCotes = ['mB', 'mL', 'mR', 'gF'];     // portes déjà dans une chaîne de cotes
+  for (const o of pl.ouvertures.filter(o => o.type === 'porte' && !dejaCotes.includes(o.mur))) {
+    const m = pl.murs.find(w => w.id === o.mur);
+    const t = 0.20, c = (o.a + o.b) / 2;
+    if (m.horiz) texte(fmt(o.l), c, o.sens > 0 ? m.y0 - t : m.y1 + t, 0.17, { couleur: '#7c2d12' });
+    else texte(fmt(o.l), o.sens > 0 ? m.x0 - t : m.x1 + t, c, 0.17, { couleur: '#7c2d12', rot: -Math.PI / 2 });
+  }
+  // Contours des bâtiments
+  ctx.beginPath(); pl.contour.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.closePath(); ctx.strokeStyle = '#000'; ctx.lineWidth = lw(1.6); ctx.stroke();
+
+  // ---------- Étiquettes des pièces ----------
+  for (const p of pl.pieces) {
+    if (p.id === 'couloir') { texte(`COULOIR  ${fmt(p.l)} × ${fmt(p.p)} · ${fmtS(p.s)}`, p.ex, p.ey, 0.2, { gras: true }); continue; }
+    if (p.id === 'placard') { texte(`PLACARD  ${fmt(p.l)} × ${fmt(p.p)}`, p.ex, p.ey, 0.17, { gras: true }); continue; }
+    const petite = p.s < 9;
+    let tN = petite ? 0.17 : 0.27;
+    const wN = largeurTexte(p.nom.toUpperCase(), tN) * 1.08, dispo = 2 * Math.min(p.ex - p.x0, p.x1 - p.ex) - 0.1;
+    if (wN > dispo) tN *= dispo / wN;
+    const t2 = petite ? 0.15 : 0.2, f = 'rgba(255,255,255,0.8)';
+    texte(p.nom.toUpperCase(), p.ex, p.ey + (petite ? 0.2 : 0.29), tN, { gras: true, fond: f });
+    texte(`${fmt(p.l)} × ${fmt(p.p)}`, p.ex, p.ey, t2, { couleur: '#374151', fond: f });
+    texte(fmtS(p.s), p.ex, p.ey - (petite ? 0.19 : 0.26), t2 * 1.08, { gras: true, couleur: '#7c2d12', fond: f });
+  }
+  // Étiquettes extérieures
+  texte('ACCÈS GARAGE', (ac.x0 + ac.x1) / 2, 2.4, 0.22, { gras: true, couleur: '#4b5563' });
+  const tx = (te.x0 + te.x1) / 2, ty = (te.y0 + te.y1) / 2;
+  texte('TERRASSE COUVERTE', tx, ty + 0.3, 0.22, { gras: true, couleur: '#6b4f2a' });
+  texte(`${fmt(te.x1 - te.x0)} × ${fmt(te.y1 - te.y0)}`, tx, ty, 0.19, { couleur: '#6b4f2a' });
+  texte(fmtS((te.x1 - te.x0) * (te.y1 - te.y0)), tx, ty - 0.28, 0.21, { gras: true, couleur: '#7c2d12' });
+  texte('ALLÉE PIÉTONNE', (pl.allee.x0 + pl.allee.x1) / 2 - 0.12, 2.1, 0.2, { gras: true, rot: -Math.PI / 2, couleur: '#6b4f2a' });
+  texte(`${fmt(pl.allee.x1 - pl.allee.x0)} × ${fmt(pl.allee.y1 - pl.allee.y0)}`, (pl.allee.x0 + pl.allee.x1) / 2 + 0.22, 2.1, 0.16, { rot: -Math.PI / 2, couleur: '#6b4f2a' });
+  texte('COUR AVANT / JARDIN', 5.8, 5.5, 0.3, { gras: true, couleur: '#4d7c0f' });
+  texte(`JARDIN ARRIÈRE  (profondeur ${fmt(T.profondeur - pl.maison.y1)} m)`, T.largeur / 2, (pl.maison.y1 + 1.9 + T.profondeur) / 2 + 0.3, 0.3, { gras: true, couleur: '#4d7c0f' });
+  texte(`PORTAIL ${fmt(pl.portail.b - pl.portail.a)}`, (pl.portail.a + pl.portail.b) / 2, -0.35, 0.2, { gras: true, couleur: '#111' });
+  texte(`PORTILLON ${fmt(pl.portillon.b - pl.portillon.a)}`, (pl.portillon.a + pl.portillon.b) / 2, -0.35, 0.2, { gras: true, couleur: '#111' });
+  texte('Clôture sur tout le pourtour', 5.5, 0.45, 0.17, { couleur: '#374151' });
+
+  // ---------- Cotes ----------
+  if (v.cotes) for (const ch of pl.cotes) dessinerChaine(ch);
+
+  function dessinerChaine(ch) {
+    const coul = ch.fort ? '#b91c1c' : '#1d4ed8';
+    const tT = ch.fort ? 0.26 : (ch.fin ? 0.15 : 0.19);
+    const pts = ch.pts;
+    const ext = 0.12;
+    const hor = ch.o === 'h';
+    const L = (a1, b1, a2, b2, px) => hor ? ligne(a1, b1, a2, b2, coul, px) : ligne(b1, a1, b2, a2, coul, px);
+    // ligne de cote
+    L(pts[0], ch.at, pts[pts.length - 1], ch.at, 0.8);
+    const dirExt = Math.sign(ch.at - ch.de) || 1;
+    let voie = 0;
+    pts.forEach((p, i) => {
+      L(p, ch.de + dirExt * 0.06, p, ch.at + dirExt * ext, 0.5);             // ligne d'attache
+      const t = 0.09;                                                           // trait oblique
+      if (hor) ligne(p - t, ch.at - t, p + t, ch.at + t, coul, 1.4);
+      else ligne(ch.at - t, p - t, ch.at + t, p + t, coul, 1.4);
+      if (i === 0) return;
+      const a = pts[i - 1], d = p - a;
+      if (d < 0.005) return;
+      const str = fmt(d);
+      const w = largeurTexte(str, tT);
+      const tient = w + 0.06 < d;
+      let dec = ch.dessous ? -1 : 1;              // côté du texte par rapport à la ligne
+      let k = 1;
+      if (!tient) { voie++; dec = voie % 2 ? -dec : dec; k = voie % 2 ? 1 : 1.9; }
+      const off = dec * (tT * 0.75) * k * (hor ? 1 : -1);
+      const m = (a + p) / 2;
+      if (hor) texte(str, m, ch.at + off, tT, { couleur: coul, gras: ch.fort });
+      else texte(str, ch.at - off, m, tT, { couleur: coul, gras: ch.fort, rot: -Math.PI / 2 });
+    });
+  }
+
+  // ---------- Flèche du nord ----------
+  const nx = T.largeur + 2.2, ny = T.profondeur + 2.1;
+  ctx.beginPath(); ctx.arc(nx, ny, 0.85, 0, Math.PI * 2); ctx.strokeStyle = '#111'; ctx.lineWidth = lw(1); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(nx, ny + 0.75); ctx.lineTo(nx - 0.32, ny - 0.55); ctx.lineTo(nx, ny - 0.3); ctx.closePath(); ctx.fillStyle = '#111'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(nx, ny + 0.75); ctx.lineTo(nx + 0.32, ny - 0.55); ctx.lineTo(nx, ny - 0.3); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
+  texte('N', nx, ny + 1.15, 0.38, { gras: true });
+
+  // ---------- Cartouche (tableau des surfaces, légende, échelle, titre) ----------
+  dessinerCartouche();
+
+  function dessinerCartouche() {
+    const y0 = -4.4, y1 = -10.2, xA = -3.4, xB = 7.4, xC = 14.6, xD = T.largeur + 3.4;
+    fillR(xA, y1, xD, y0, '#ffffff');
+    strokeR(xA, y1, xD, y0, '#111', 1.6);
+    ligne(xB, y1, xB, y0, '#111', 1.2); ligne(xC, y1, xC, y0, '#111', 1.2);
+    // Tableau des surfaces
+    const S = calculerSurfaces();
+    texte('TABLEAU DES SURFACES', (xA + xB) / 2, y0 - 0.42, 0.28, { gras: true });
+    const lignes = [
+      ['SURFACE HABITABLE (hors garage)', fmtS(S.habMaison), true],
+      ['Garage (surface utile)', fmtS(S.garage)],
+      ['Surface utile totale', fmtS(S.utile)],
+      ['Emprise maison + garage', fmtS(S.empMaison)],
+      ['EMPRISE BÂTIE TOTALE', fmtS(S.empTotale), true],
+      [`Terrain ${fmt(T.largeur)} × ${fmt(T.profondeur)} = ${fmtS(S.terrain)}`, `${fmt(S.pct)} %`, true],
+      ['Terrasse couverte (non comptée)', fmtS(S.terrasse)]
+    ];
+    lignes.forEach(([a, b, g], i) => {
+      const y = y0 - 1.0 - i * 0.56;
+      if (g) fillR(xA + 0.1, y - 0.25, xB - 0.1, y + 0.25, '#fef3c7');
+      texte(a, xA + 0.3, y, 0.21, { align: 'left', gras: g });
+      texte(b, xB - 0.3, y, 0.21, { align: 'right', gras: g });
+      ligne(xA + 0.1, y - 0.28, xB - 0.1, y - 0.28, '#d1d5db', 0.5);
+    });
+    // Légende + échelle graphique
+    texte('LÉGENDE', (xB + xC) / 2, y0 - 0.42, 0.28, { gras: true });
+    const leg = [
+      ['#1f2937', `Mur extérieur ${fmt(C.maison.murExt)}`, true], ['#1f2937', `Refend porteur ${fmt(C.maison.refend)}`, true],
+      ['#4b5563', `Cloison ${fmt(C.maison.cloison)}`, false], ['#5b5b5b', `Clôture ${fmt(T.cloture)} (h ${fmt(T.hauteurCloture)})`, false]
+    ];
+    leg.forEach(([col, txt], i) => {
+      const y = y0 - 1.0 - i * 0.5;
+      fillR(xB + 0.35, y - 0.12, xB + 1.25, y + 0.12, col);
+      texte(txt, xB + 1.45, y, 0.2, { align: 'left' });
+    });
+    texte(`Portes ${fmt(C.ouvertures.porte)} · entrée ${fmt(C.ouvertures.porteEntree)} · salles d'eau ${fmt(C.ouvertures.porteDouche)} · garage ${fmt(C.ouvertures.porteGarage)}`, xB + 0.35, y0 - 3.0, 0.18, { align: 'left' });
+    texte(`Fenêtres ${fmt(C.ouvertures.fenetre)} (allège ${fmt(C.ouvertures.allege)}) · douches ${fmt(C.ouvertures.fenetreDouche)}`, xB + 0.35, y0 - 3.4, 0.18, { align: 'left' });
+    texte(`Hauteur sous plafond ${fmt(C.maison.hsp)} · cotes en mètres`, xB + 0.35, y0 - 3.8, 0.18, { align: 'left' });
+    // Échelle graphique 0–5 m
+    const ex = xB + 0.6, ey = y1 + 0.75;
+    for (let i = 0; i < 5; i++) fillR(ex + i, ey, ex + i + 1, ey + 0.18, i % 2 ? '#fff' : '#111');
+    strokeR(ex, ey, ex + 5, ey + 0.18, '#111', 1);
+    for (let i = 0; i <= 5; i++) texte(String(i), ex + i, ey + 0.42, 0.18);
+    texte('m', ex + 5.4, ey + 0.1, 0.18, { align: 'left' });
+    texte('Échelle graphique', ex + 2.5, ey + 0.8, 0.18, { gras: true });
+    // Cartouche
+    const cx = (xC + xD) / 2;
+    texte(C.projet.titre, cx, y0 - 0.55, 0.3, { gras: true });
+    texte(C.projet.sousTitre, cx, y0 - 1.05, 0.2);
+    ligne(xC, y0 - 1.45, xD, y0 - 1.45, '#111', 0.8);
+    const info = [
+      ['Planche', C.projet.planche],
+      ['Échelle', `1/${C.projet.echelle} (A3) · échelle graphique`],
+      ['Date', new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: 'long', year: 'numeric' })],
+      ['Terrain', `${fmt(T.largeur)} m × ${fmt(T.profondeur)} m = ${fmtS(S.terrain)}`],
+      ['Niveau', 'Plain-pied (RDC) · HSP ' + fmt(C.maison.hsp) + ' m'],
+      ['Indice', 'Version ' + C.projet.version]
+    ];
+    info.forEach(([k, val], i) => {
+      const y = y0 - 1.9 - i * 0.55;
+      texte(k, xC + 0.3, y, 0.2, { align: 'left', gras: true });
+      texte(val, xC + 1.75, y, 0.2, { align: 'left' });
+    });
+  }
+  ecran();
+}
+
+function arcInverse(a0, a1) {
+  // sens de l'arc le plus court (90°) entre a0 et a1
+  let d = a1 - a0;
+  while (d > Math.PI) d -= 2 * Math.PI;
+  while (d < -Math.PI) d += 2 * Math.PI;
+  return d < 0;
+}
+
+function poteauxTerrasse() {
+  const t = PLAN.terrasse;
+  return [t.x0 + 0.125, t.x1 - 0.125];
+}
+
+// Symboles du mobilier, à l'échelle
+function dessinerMeuble(ctx, m, lw) {
+  const w = m.x1 - m.x0, d = m.y1 - m.y0, cx = (m.x0 + m.x1) / 2, cy = (m.y0 + m.y1) / 2;
+  const boite = (x, y, l, p, r, col) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, l, p, r) : ctx.rect(x, y, l, p); ctx.fillStyle = col; ctx.fill(); ctx.stroke(); };
+  const trait = (...p) => { ctx.beginPath(); for (let i = 0; i < p.length; i += 4) { ctx.moveTo(p[i], p[i + 1]); ctx.lineTo(p[i + 2], p[i + 3]); } ctx.stroke(); };
+  const rond = (x, y, a, b, col) => { ctx.beginPath(); ctx.ellipse(x, y, a, b, 0, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.stroke(); };
+  ctx.strokeStyle = '#6b7280'; ctx.lineWidth = lw(0.8);
+  const f = { bois: '#d9b98c', armoire: '#d2ae7d', penderie: '#d2ae7d', table: '#d9b98c', chaise: '#ead9bd', tapis: '#efe2d8', tv: '#1f2937', plan: '#e5e7eb', frigo: '#f3f4f6', machine: '#f8fafc', canape: '#b9c3cf' }[m.t] || '#ffffff';
+  if (m.t === 'lit') {
+    boite(m.x0, m.y0, w, d, 0.06, '#ffffff');
+    const g = m.tete === 'g';
+    boite(g ? m.x0 + 0.6 : m.x0, m.y0, w - 0.6, d, 0.05, m.coul);
+    for (const y of [m.y0 + 0.1, cy + 0.04]) boite(g ? m.x0 + 0.1 : m.x1 - 0.5, y, 0.4, d / 2 - 0.14, 0.08, '#f1f5f9');
+  } else if (m.t === 'douche') {
+    boite(m.x0, m.y0, w, d, 0.03, '#eaf8fb'); trait(m.x0, m.y0, m.x1, m.y1, m.x0, m.y1, m.x1, m.y0); rond(cx, cy, 0.06, 0.06, '#94a3b8');
+  } else if (m.t === 'wc') {
+    if (m.mur === 'h') { boite(m.x0, m.y1 - 0.2, w, 0.2, 0.03, '#fff'); rond(cx, m.y0 + 0.25, 0.18, 0.24, '#fff'); }
+    else { boite(m.x1 - 0.2, m.y0, 0.2, d, 0.03, '#fff'); rond(m.x0 + 0.25, cy, 0.24, 0.18, '#fff'); }
+  } else if (m.t === 'lavabo') { boite(m.x0, m.y0, w, d, 0.04, '#fff'); rond(cx, cy, w * 0.32, d * 0.32, '#dbeafe'); }
+  else if (m.t === 'evier') { boite(m.x0, m.y0, w, d, 0.05, '#cbd5e1'); trait(m.x0, cy, m.x1, cy); }
+  else if (m.t === 'plaque') { boite(m.x0, m.y0, w, d, 0.02, '#374151'); ctx.strokeStyle = '#e5e7eb'; for (const a of [0.25, 0.75]) for (const b of [0.27, 0.73]) { ctx.beginPath(); ctx.arc(m.x0 + w * a, m.y0 + d * b, 0.08, 0, 7); ctx.stroke(); } }
+  else {
+    boite(m.x0, m.y0, w, d, ['canape', 'chaise', 'tapis'].includes(m.t) ? 0.08 : 0.02, f);
+    if (m.t === 'canape') m.dos === 'g' ? trait(m.x0 + 0.22, m.y0, m.x0 + 0.22, m.y1, m.x0 + 0.22, cy, m.x1, cy) : trait(m.x0, m.y0 + 0.2, m.x1, m.y0 + 0.2);
+    if (m.t === 'armoire') trait(m.x0, m.y0, m.x1, m.y1);
+    if (m.t === 'machine') rond(cx, cy, 0.2, 0.2, '#dbeafe');
+    if (m.t === 'penderie') { const h = w > d; for (let k = 0.12; k < (h ? w : d); k += 0.14) h ? trait(m.x0 + k, m.y0 + 0.05, m.x0 + k, m.y1 - 0.05) : trait(m.x0 + 0.05, m.y0 + k, m.x1 - 0.05, m.y0 + k); }
+  }
+}
+
+function dessinerVoiture2D(ctx, cx, cy, lw) {
+  const l = 1.80, L = 4.20;
+  const x0 = cx - l / 2, y0 = cy - L / 2;
+  const arrondi = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, r) : ctx.rect(x, y, w, h); };
+  ctx.fillStyle = '#111';
+  for (const [dx, dy] of [[-0.08, 0.6], [l - 0.12, 0.6], [-0.08, L - 1.15], [l - 0.12, L - 1.15]]) ctx.fillRect(x0 + dx, y0 + dy, 0.2, 0.55);
+  arrondi(x0, y0, l, L, 0.35); ctx.fillStyle = '#c0392b'; ctx.fill(); ctx.strokeStyle = '#5b1a12'; ctx.lineWidth = lw(1.2); ctx.stroke();
+  arrondi(x0 + 0.2, y0 + 0.95, l - 0.4, 2.3, 0.2); ctx.fillStyle = '#8f2a1f'; ctx.fill();
+  ctx.fillStyle = '#bfe3f2';
+  arrondi(x0 + 0.22, y0 + 0.75, l - 0.44, 0.55, 0.12); ctx.fill();   // lunette arrière (côté rue, la voiture recule)
+  arrondi(x0 + 0.22, y0 + 2.85, l - 0.44, 0.65, 0.12); ctx.fill();   // pare-brise (côté maison)
+  ctx.fillStyle = '#fff6b0';
+  ctx.fillRect(x0 + 0.15, y0 + L - 0.12, 0.35, 0.08); ctx.fillRect(x0 + l - 0.5, y0 + L - 0.12, 0.35, 0.08);
+}
+
+/* ---------- Surfaces ---------- */
+function calculerSurfaces() {
+  const C = CONFIG, P = PLAN.pieces;
+  const habMaison = r2(P.filter(p => p.zone === 'maison').reduce((s, p) => s + p.s, 0));
+  const garage = r2(P.filter(p => p.zone === 'garage').reduce((s, p) => s + p.s, 0));
+  const empMaison = PLAN.emprise;
+  const empTotale = empMaison;
+  const terrain = r2(C.terrain.largeur * C.terrain.profondeur);
+  const t = PLAN.terrasse, terrasse = r2((t.x1 - t.x0) * (t.y1 - t.y0));
+  return {
+    habMaison, garage, utile: r2(habMaison + garage), empMaison, empTotale, terrain,
+    pct: r2(empTotale / terrain * 100), terrasse, pctAvecTerrasse: r2((empTotale + terrasse) / terrain * 100),
+    libre: r2(terrain - empTotale - terrasse)
+  };
+}
+
+/* ---------- Affichage 2D : taille, zoom, déplacement ---------- */
+function redimensionner2D() {
+  const r = canvas.getBoundingClientRect();
+  DPR = Math.min(window.devicePixelRatio || 1, 3);
+  W = r.width; H = r.height;
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  demanderDessin();
+}
+function ajuster() {
+  const b = PLAN.bornes, m = 6;
+  vue.s = Math.min((W - 2 * m) / (b.x1 - b.x0), (H - 2 * m) / (b.y1 - b.y0));
+  vue.ox = (W - (b.x1 - b.x0) * vue.s) / 2 - b.x0 * vue.s;
+  vue.oy = (H + (b.y1 - b.y0) * vue.s) / 2 + b.y0 * vue.s;
+  demanderDessin();
+}
+let dessinPrevu = false;
+function demanderDessin() {
+  if (dessinPrevu) return;
+  dessinPrevu = true;
+  requestAnimationFrame(() => {
+    dessinPrevu = false;
+    if (!W) return;
+    dessinerPlan(canvas.getContext('2d'), vue, { dpr: DPR, W, H });
+  });
+}
+function zoomer(f, px, py) {
+  const s2 = Math.max(3, Math.min(600, vue.s * f));
+  const k = s2 / vue.s;
+  vue.ox = px - (px - vue.ox) * k; vue.oy = py - (py - vue.oy) * k; vue.s = s2;
+  demanderDessin();
+}
+const pointeurs = new Map();
+let pinch = null;
+canvas.addEventListener('pointerdown', e => {
+  canvas.setPointerCapture(e.pointerId);
+  pointeurs.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+  pinch = null;
+  $('#astuce2d').style.opacity = 0;
+});
+canvas.addEventListener('pointermove', e => {
+  const p = pointeurs.get(e.pointerId);
+  if (!p) return;
+  const nx = e.offsetX, ny = e.offsetY;
+  if (pointeurs.size === 1) {
+    vue.ox += nx - p.x; vue.oy += ny - p.y; p.x = nx; p.y = ny; demanderDessin();
+  } else if (pointeurs.size >= 2) {
+    p.x = nx; p.y = ny;
+    const [a, b] = [...pointeurs.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    if (pinch && pinch.d > 0) {
+      vue.ox += mx - pinch.mx; vue.oy += my - pinch.my;
+      zoomer(d / pinch.d, mx, my);
+    }
+    pinch = { d, mx, my };
+  }
+});
+const finPointeur = e => { pointeurs.delete(e.pointerId); pinch = null; };
+canvas.addEventListener('pointerup', finPointeur);
+canvas.addEventListener('pointercancel', finPointeur);
+canvas.addEventListener('wheel', e => { e.preventDefault(); zoomer(Math.exp(-e.deltaY * 0.0015), e.offsetX, e.offsetY); }, { passive: false });
+// Double tape (sans déplacement) : zoom ×2 à l'endroit touché
+let geste = null, dernierTap = 0;
+canvas.addEventListener('pointerdown', e => {
+  if (pointeurs.size === 1) geste = { x: e.offsetX, y: e.offsetY, t: performance.now(), multi: false };
+  else if (geste) geste.multi = true;
+});
+canvas.addEventListener('pointerup', e => {
+  if (!geste || pointeurs.size > 0) return;
+  const t = performance.now();
+  const tap = !geste.multi && t - geste.t < 250 && Math.hypot(e.offsetX - geste.x, e.offsetY - geste.y) < 10;
+  if (tap && t - dernierTap < 320) { zoomer(2, e.offsetX, e.offsetY); dernierTap = 0; }
+  else dernierTap = tap ? t : 0;
+  geste = null;
+});
+$('#bPlus').onclick = () => zoomer(1.5, W / 2, H / 2);
+$('#bMoins').onclick = () => zoomer(1 / 1.5, W / 2, H / 2);
+$('#bAjuster').onclick = ajuster;
+$('#bMeub').onclick = e => { vue.meubles = !vue.meubles; e.currentTarget.classList.toggle('on', vue.meubles); demanderDessin(); };
+$('#bCotes').onclick = e => { vue.cotes = !vue.cotes; e.currentTarget.classList.toggle('on', vue.cotes); demanderDessin(); };
+
+/* ---------- Export PNG (planche A3 au 1/100) ---------- */
+async function exporterPNG() {
+  const C = CONFIG.projet;
+  const mmEnPx = C.ppp / 25.4;
+  const Wp = Math.round(297 * mmEnPx), Hp = Math.round(420 * mmEnPx);        // A3 portrait
+  const s = 1000 / C.echelle * mmEnPx;                                        // px par mètre
+  const b = PLAN.bornes;
+  const cv = document.createElement('canvas');
+  cv.width = Wp; cv.height = Hp;
+  const ctx = cv.getContext('2d');
+  const ox = (Wp - (b.x1 - b.x0) * s) / 2 - b.x0 * s;
+  const oy = (Hp + (b.y1 - b.y0) * s) / 2 + b.y0 * s;
+  dessinerPlan(ctx, { s, ox, oy, cotes: true, meubles: vue.meubles }, { dpr: 1, W: Wp, H: Hp, minTexte: 0 });
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 3;
+  const m = 10 * mmEnPx; ctx.strokeRect(m, m, Wp - 2 * m, Hp - 2 * m);       // cadre de la planche
+  const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
+  const nom = 'plan-maison-garage-v2-' + new Date().toISOString().slice(0, 10) + '.png';
+  const Cap = window.Capacitor;
+  const natif = Cap && Cap.isNativePlatform && Cap.isNativePlatform();
+  if (natif && Cap.Plugins && Cap.Plugins.Filesystem && Cap.Plugins.Share) {
+    // APK Android : fichier dans le cache de l'appli, puis menu « Partager » (enregistrer, envoyer…)
+    const b64 = await new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
+    const ecrit = await Cap.Plugins.Filesystem.writeFile({ path: nom, data: b64, directory: 'CACHE' });
+    await Cap.Plugins.Share.share({ title: 'Plan de maison', text: 'Plan 2D coté (A3, 1/100)', files: [ecrit.uri], dialogTitle: 'Enregistrer ou envoyer le plan' });
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+  toast(`Image enregistrée : ${nom} (A3, 1/${C.echelle})`);
+}
+$('#bPng').onclick = () => exporterPNG().catch(err => toast('Export impossible : ' + (err && err.message || err)));
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toast.t); toast.t = setTimeout(() => { t.style.display = 'none'; }, 3500);
+}
+
+/* =====================================================================
+   SURFACES — tableaux et vérification des cotes
+   ===================================================================== */
+function remplirSurfaces() {
+  const S = calculerSurfaces();
+  const lignePiece = p => `<tr><td><span class="pastille" style="background:${p.couleur}"></span>${p.nom}${p.note ? ` <small style="color:#64748b">· ${p.note}</small>` : ''}</td><td class="n">${fmt(p.l)} × ${fmt(p.p)}</td><td class="n">${fmtS(p.s)}</td></tr>`;
+  const maison = PLAN.pieces.filter(p => p.zone === 'maison');
+  const garage = PLAN.pieces.filter(p => p.zone === 'garage');
+  const te = PLAN.terrasse;
+  $('#surfaces').innerHTML = `
+    <h2>Maison principale (plain-pied)</h2>
+    <table><tr><th>Pièce</th><th class="n">Dim. (m)</th><th class="n">Surface</th></tr>
+    ${maison.map(lignePiece).join('')}
+    <tr class="total"><td colspan="2">Surface habitable (hors garage)</td><td class="n">${fmtS(S.habMaison)}</td></tr></table>
+    <h2>Garage</h2>
+    <table><tr><th>Pièce</th><th class="n">Dim. (m)</th><th class="n">Surface</th></tr>
+    ${garage.map(lignePiece).join('')}</table>
+    <h2>Synthèse</h2>
+    <table><tr><th>Désignation</th><th class="n">Calcul</th><th class="n">Valeur</th></tr>
+    <tr class="total"><td>Surface utile totale</td><td class="n">${fmt(S.habMaison)} + ${fmt(S.garage)}</td><td class="n">${fmtS(S.utile)}</td></tr>
+    <tr class="total"><td>Emprise bâtie (maison + garage)</td><td class="n">plan en L</td><td class="n">${fmtS(S.empTotale)}</td></tr>
+    <tr><td>Surface du terrain</td><td class="n">${fmt(CONFIG.terrain.largeur)} × ${fmt(CONFIG.terrain.profondeur)}</td><td class="n">${fmtS(S.terrain)}</td></tr>
+    <tr class="total"><td>Terrain occupé (emprise bâtie)</td><td class="n">${fmt(S.empTotale)} / ${fmt(S.terrain)}</td><td class="n">${fmt(S.pct)} %</td></tr>
+    <tr class="sous"><td>Terrasse couverte (en plus)</td><td class="n">${fmt(te.x1 - te.x0)} × ${fmt(te.y1 - te.y0)}</td><td class="n">${fmtS(S.terrasse)}</td></tr>
+    <tr><td>Occupation avec la terrasse</td><td class="n">${fmt(S.empTotale + S.terrasse)} / ${fmt(S.terrain)}</td><td class="n">${fmt(S.pctAvecTerrasse)} %</td></tr>
+    <tr><td>Espaces extérieurs libres</td><td class="n">cour, accès, allée, jardin</td><td class="n">${fmtS(S.libre)}</td></tr></table>
+    <h2>Ta feuille / le plan</h2>
+    <table><tr><th>Demandé sur la feuille</th><th>Dans le plan</th><th class="n">Surface</th><th></th></tr>
+    ${PLAN.programme.map(([dem, l]) => `<tr><td>${dem}</td><td>${l.map(p => p.nom).join(' + ')}</td><td class="n">${fmtS(l.reduce((s, p) => s + p.s, 0))}</td><td class="ok">✓</td></tr>`).join('')}
+    </table>
+    <p class="note">La feuille ne donne aucune mesure : les dimensions et le terrain de ${fmt(CONFIG.terrain.largeur)} × ${fmt(CONFIG.terrain.profondeur)} m sont des propositions à adapter.
+    Dimensions intérieures, entre faces de murs. Plan d'intention : à faire valider par un professionnel (structure, réseaux, permis) avant construction.</p>
+    <h2>Vérification des cotes</h2>
+    <table><tr><th>Contrôle</th><th class="n">Résultat</th><th></th></tr>
+    ${PLAN.verifs.map(v => `<tr><td>${v.libelle}<br><small style="color:#64748b">${v.calcul}</small></td><td class="n">${v.entier ? v.valeur : fmt(v.valeur)} ${v.entier ? '' : '= ' + fmt(v.attendu)}</td><td class="${v.ok ? 'ok' : 'ko'}">${v.ok ? '✓' : '✗'}</td></tr>`).join('')}
+    </table>
+    <p class="note">${PLAN.verifs.every(v => v.ok) ? '✓ Toutes les cotes s\'additionnent exactement.' : '✗ Certaines cotes ne s\'additionnent pas : vérifiez l\'objet CONFIG.'}
+    Toutes les cotes du plan sont calculées à partir de l'objet <code>CONFIG</code> en tête du code.</p>`;
+}
+
+/* =====================================================================
+   VUE 3D — Three.js (chargé à la première ouverture)
+   ===================================================================== */
+const V3 = { pret: false, enCours: false };
+
+async function initialiser3D() {
+  if (V3.pret || V3.enCours) return;
+  V3.enCours = true;
+  let THREE, OrbitControls;
+  try {
+    THREE = await import('three');
+    ({ OrbitControls } = await import('three/addons/controls/OrbitControls.js'));
+  } catch (err) {
+    V3.enCours = false;
+    $('#msg3d').innerHTML = 'La vue 3D n\'a pas pu être chargée.<br>Vérifiez la connexion Internet puis touchez « Vue 3D » à nouveau.';
+    return;
+  }
+  const C = CONFIG, pl = PLAN, T = C.terrain;
+  const conteneur = $('#c3d');
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: false });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  conteneur.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#bfdcf5');
+  scene.fog = new THREE.Fog('#bfdcf5', 70, 140);
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 400);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.dampingFactor = 0.08;
+  controls.maxPolarAngle = Math.PI / 2 - 0.04; controls.minDistance = 3; controls.maxDistance = 90;
+  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+
+  scene.add(new THREE.HemisphereLight('#ffffff', '#7a8f6a', 1.6));
+  const soleil = new THREE.DirectionalLight('#ffffff', 2.2);
+  soleil.position.set(-14, 28, 18);
+  soleil.castShadow = true;
+  soleil.shadow.mapSize.set(2048, 2048);
+  Object.assign(soleil.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 80 });
+  soleil.shadow.bias = -0.0005;
+  scene.add(soleil);
+
+  // Repère : X = x − L/2 ; Z = P/2 − y (la rue est vers +Z) ; hauteur = Y
+  const L2 = T.largeur / 2, P2 = T.profondeur / 2;
+  const mats = {};
+  const mat = (col, o = {}) => {
+    const k = col + JSON.stringify(o);
+    if (!mats[k]) mats[k] = new THREE.MeshLambertMaterial({ color: col, ...o });
+    return mats[k];
+  };
+  const boite = (x0, y0, x1, y1, z0, z1, m, parent = scene, ombre = true) => {
+    const w = x1 - x0, d = y1 - y0, h = z1 - z0;
+    if (w <= 0.0001 || d <= 0.0001 || h <= 0.0001) return null;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+    mesh.position.set((x0 + x1) / 2 - L2, (z0 + z1) / 2, P2 - (y0 + y1) / 2);
+    if (ombre) { mesh.castShadow = true; mesh.receiveShadow = true; }
+    parent.add(mesh);
+    return mesh;
+  };
+
+  // Sol
+  const exterieur = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), mat('#c9bfa5'));
+  exterieur.rotation.x = -Math.PI / 2; exterieur.position.y = -0.03; exterieur.receiveShadow = true; scene.add(exterieur);
+  boite(0, 0, T.largeur, T.profondeur, -0.02, 0.0, mat('#7cb862'), scene, false).receiveShadow = true;
+  boite(-30, -9, T.largeur + 30, -2.0, -0.02, 0.005, mat('#4b5056'), scene, false).receiveShadow = true;   // chaussée
+  boite(-30, -2.0, T.largeur + 30, 0, -0.02, 0.06, mat('#b8b8b0'), scene, false).receiveShadow = true;    // trottoir
+  for (let x = -28; x < T.largeur + 28; x += 4) boite(x, -5.6, x + 2, -5.4, 0, 0.012, mat('#f5f5f5'), scene, false);
+  const ac = pl.acces, ga = pl.garage, te = pl.terrasse, base = C.maison.soubassement;
+  boite(ac.x0, ac.y0, ac.x1, ac.y1, 0, 0.04, mat('#c9c4b8'));
+  boite(pl.allee.x0, 0, pl.allee.x1, pl.allee.y1, 0, 0.05, mat('#e2cfa6'));
+
+  // Clôture, portail, portillon
+  const hc = T.hauteurCloture;
+  for (const [x0, y0, x1, y1] of pl.cloture) {
+    boite(x0, y0, x1, y1, 0, hc, mat('#ece6da'));
+    boite(x0 - 0.02, y0 - 0.02, x1 + 0.02, y1 + 0.02, hc, hc + 0.06, mat('#9a9184'));
+  }
+  const metal = mat('#2f3a45');
+  const grille = (a, b) => {
+    boite(a, 0.04, b, 0.09, 0.08, hc - 0.1, mat('#3d4a57', { transparent: true, opacity: 0.85 }));
+    for (let x = a + 0.12; x < b - 0.05; x += 0.14) boite(x - 0.015, 0.03, x + 0.015, 0.1, 0.08, hc - 0.05, metal);
+    boite(a, 0.03, b, 0.1, hc - 0.12, hc - 0.05, metal);
+  };
+  const lp = (pl.portail.b - pl.portail.a) / 2;
+  grille(pl.portail.a, pl.portail.a + lp - 0.01); grille(pl.portail.a + lp + 0.01, pl.portail.b);
+  grille(pl.portillon.a, pl.portillon.b);
+  for (const x of [pl.portail.a, pl.portail.b, pl.portillon.a, pl.portillon.b]) boite(x - 0.12, 0, x + 0.12, 0.24, 0, hc + 0.2, mat('#d9d0c0'));
+
+  // Bâtiments : dallage, sols colorés, murs avec ouvertures
+  const groupeToit = new THREE.Group(); scene.add(groupeToit);
+  const groupeEtiq = new THREE.Group(); scene.add(groupeEtiq);
+  const mai = pl.maison;
+  boite(mai.x0, mai.y0, mai.x1, mai.y1, 0, base, mat('#9ca3af'));
+  boite(pl.bloc.x0, pl.bloc.y0, pl.bloc.x1, pl.bloc.y1, 0, base, mat('#9ca3af'));
+  boite(te.x0, te.y0, te.x1, te.y1, 0, base, mat('#d8c3a0'));
+  for (const p of pl.pieces) boite(p.x0, p.y0, p.x1, p.y1, base, base + 0.012, mat(p.couleur), scene, false).receiveShadow = true;
+
+  const O = C.ouvertures;
+  const verre = mat('#9fd3ee', { transparent: true, opacity: 0.45 });
+  const menuiserie = mat('#f8fafc');
+  const porteMat = mat('#8b5a2b');
+  for (const m of pl.murs) {
+    const hMur = C.maison.hsp;
+    const z0 = base, z1 = base + hMur;
+    const col = m.t === 'ext' ? mat('#efe4cf') : mat('#fbfaf7');
+    const ouv = pl.ouvertures.filter(o => o.mur === m.id).sort((a, b) => a.a - b.a);
+    const [d0, d1] = m.horiz ? [m.x0, m.x1] : [m.y0, m.y1];
+    const bloc = (a, b, h0, h1, mm = col) => m.horiz ? boite(a, m.y0, b, m.y1, h0, h1, mm) : boite(m.x0, a, m.x1, b, h0, h1, mm);
+    let cur = d0;
+    for (const o of ouv) {
+      bloc(cur, o.a, z0, z1);
+      if (o.type === 'porte') {
+        const hp = Math.min(o.sect ? O.hGarage : O.hPorte, hMur - 0.1);
+        bloc(o.a, o.b, z0 + hp, z1);
+        // vantail fermé (fin) pour les portes extérieures ; intérieures : ouvertes
+        if (!o.libre && !o.coul && (m.t !== 'ext' || o.mur === 'mF' && o.nom !== 'Entrée')) {   // porte intérieure ouverte à 90°
+          const h = o.ch === 0 ? o.a : o.b - 0.04, f = m.horiz ? (o.sens > 0 ? m.y1 : m.y0) : (o.sens > 0 ? m.x1 : m.x0), g = f + o.sens * o.l;
+          const [p, q] = [Math.min(f, g), Math.max(f, g)];
+          m.horiz ? boite(h, p, h + 0.04, q, z0 + 0.02, z0 + hp - 0.02, mat('#b98a56')) : boite(p, h, q, h + 0.04, z0 + 0.02, z0 + hp - 0.02, mat('#b98a56'));
+        } else if (o.coul) {
+          const k = (o.a + o.b) / 2;
+          boite(o.a, m.y0 + 0.01, k + 0.04, m.y0 + 0.04, z0, z0 + hp, mat('#c79a63')); boite(k - 0.04, m.y0 + 0.06, o.b, m.y0 + 0.09, z0, z0 + hp, mat('#b98a56'));
+        } else if (m.t === 'ext') {
+          const v = bloc(o.a + 0.02, o.b - 0.02, z0, z0 + hp - 0.01, o.sect ? mat('#d1d5db') : porteMat);
+          v.scale.set(m.horiz ? 1 : 0.25, 1, m.horiz ? 0.25 : 1);
+          if (o.sect) for (let k = 1; k < 5; k++) bloc(o.a + 0.02, o.b - 0.02, z0 + hp * k / 5 - 0.015, z0 + hp * k / 5 + 0.015, mat('#9ca3af')).scale.set(1, 1, 0.4);
+        }
+      } else {
+        bloc(o.a, o.b, z0, z0 + o.allege);
+        bloc(o.a, o.b, z0 + O.linteau, z1);
+        const g = bloc(o.a, o.b, z0 + o.allege, z0 + O.linteau, verre);
+        if (g) { g.castShadow = false; g.scale.set(m.horiz ? 1 : 0.2, 1, m.horiz ? 0.2 : 1); }
+        bloc(o.a, o.b, z0 + o.allege - 0.04, z0 + o.allege, menuiserie);
+      }
+      cur = o.b;
+    }
+    bloc(cur, d1, z0, z1);
+  }
+  // Poteaux de la terrasse
+  for (const x of poteauxTerrasse()) boite(x - 0.125, te.y0, x + 0.125, te.y0 + 0.25, base, base + C.maison.hsp, mat('#efe4cf'));
+
+  // Toiture en L : deux toits à 4 pans de même pente, qui se croisent en noues
+  const db = C.toit.debord, hz = base + C.maison.hsp, av = pl.avant;
+  const pente = C.toit.hauteur / ((mai.y1 - mai.y0) / 2 + db), demi = (av.x1 - av.x0) / 2 + db;
+  const tuile = mat('#b5502e', { side: THREE.DoubleSide });
+  boite(mai.x0 - db, mai.y0 - db, mai.x1 + db, mai.y1 + db, hz, hz + 0.12, mat('#f1f1f1'), groupeToit);
+  boite(av.x0 - db, av.y0 - db, av.x1 + db, mai.y0 - db, hz, hz + 0.12, mat('#f1f1f1'), groupeToit);
+  toit4Pans(mai.x0 - db, mai.y0 - db, mai.x1 + db, mai.y1 + db, hz + 0.12, C.toit.hauteur, tuile, groupeToit);
+  toit4Pans(av.x0 - db, av.y0 - db, av.x1 + db, mai.y0 - db + 2 * demi, hz + 0.121, pente * demi, tuile, groupeToit);
+  for (const m of pl.meubles) meuble3D(m);
+  // Voiture garée dans le garage
+  voiture3D((ga.x0 + ga.x1) / 2, ga.y0 + 2.3, base);
+
+  // Quelques arbres dans les jardins
+  for (const [x, y, r] of [[3.5, 23.6, 1.1], [16.5, 23.6, 1.1], [3.0, 3.0, 1.2], [7.6, 2.4, 0.9]]) {
+    boite(x - 0.12, y - 0.12, x + 0.12, y + 0.12, 0, 1.6, mat('#6b4423'));
+    const f = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat('#3f8f3a'));
+    f.position.set(x - L2, 1.6 + r * 0.8, P2 - y); f.castShadow = true; scene.add(f);
+  }
+
+  // Étiquettes
+  const etiquette = (txt1, txt2, x, y, h, coul = '#1e293b', echelle = 1) => {
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 160;
+    const g = cv.getContext('2d');
+    g.font = '700 50px Arial'; const w1 = g.measureText(txt1).width;
+    g.font = '600 40px Arial'; const w2 = txt2 ? g.measureText(txt2).width : 0;
+    const w = Math.min(500, Math.max(w1, w2) + 40);
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    g.beginPath(); g.roundRect ? g.roundRect(256 - w / 2, txt2 ? 8 : 40, w, txt2 ? 144 : 80, 22) : g.rect(256 - w / 2, 8, w, 144); g.fill();
+    g.strokeStyle = coul; g.lineWidth = 4; g.stroke();
+    g.fillStyle = coul; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '700 50px Arial'; g.fillText(txt1, 256, txt2 ? 54 : 80, 480);
+    if (txt2) { g.font = '600 40px Arial'; g.fillStyle = '#7c2d12'; g.fillText(txt2, 256, 112, 480); }
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+    sp.scale.set(3.4 * echelle, 1.06 * echelle, 1);
+    sp.position.set(x - L2, h, P2 - y); sp.renderOrder = 10;
+    groupeEtiq.add(sp);
+  };
+  for (const p of pl.pieces) {
+    const petite = p.s < 9;
+    etiquette(p.nom, fmtS(p.s), (p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, base + (petite ? 2.3 : 1.6), '#1e293b', petite ? 0.6 : 0.9);
+  }
+  etiquette('Terrasse couverte', fmtS((te.x1 - te.x0) * (te.y1 - te.y0)), (te.x0 + te.x1) / 2, (te.y0 + te.y1) / 2, base + 1.2, '#6b4f2a', 0.8);
+  etiquette('Portail', fmt(C.portail.largeur), (pl.portail.a + pl.portail.b) / 2, -0.4, hc + 0.6, '#334155', 0.75);
+  etiquette('Portillon', fmt(C.portillon.largeur), (pl.portillon.a + pl.portillon.b) / 2, -0.4, hc + 0.6, '#334155', 0.75);
+  etiquette('Allée', null, pl.xm, 3.0, 0.7, '#6b4f2a', 0.7);
+  etiquette('Jardin', null, T.largeur / 2, (mai.y1 + T.profondeur) / 2, 0.8, '#3f6212', 0.8);
+
+  function meuble3D(m) {
+    const z = base + 0.012, b = (x0, y0, x1, y1, a, h, col) => boite(x0, y0, x1, y1, z + a, z + h, mat(col));
+    const { x0, y0, x1, y1, h } = m;
+    if (m.t === 'lit') {
+      const g = m.tete === 'g';
+      b(x0, y0, x1, y1, 0.05, 0.3, '#8a6238'); b(x0 + 0.03, y0 + 0.03, x1 - 0.03, y1 - 0.03, 0.3, h, '#ffffff');
+      b(g ? x0 + 0.65 : x0 + 0.01, y0 + 0.01, g ? x1 - 0.01 : x1 - 0.65, y1 - 0.01, 0.32, h + 0.04, m.coul);
+      b(g ? x0 : x1 - 0.06, y0, g ? x0 + 0.06 : x1, y1, 0.3, 1.0, '#8a6238');
+      const my = (y0 + y1) / 2; for (const [p, q] of [[y0 + 0.1, my - 0.05], [my + 0.05, y1 - 0.1]]) b(g ? x0 + 0.12 : x1 - 0.52, p, g ? x0 + 0.52 : x1 - 0.12, q, h, h + 0.12, '#f1f5f9');
+    } else if (m.t === 'table') {
+      b(x0, y0, x1, y1, h - 0.05, h, '#a87443');
+      for (const x of [x0 + 0.04, x1 - 0.1]) for (const y of [y0 + 0.04, y1 - 0.1]) b(x, y, x + 0.06, y + 0.06, 0, h - 0.05, '#7c5a34');
+    } else if (m.t === 'chaise') {
+      b(x0, y0, x1, y1, h - 0.06, h, '#d9b98c'); const g = x0 < pl.terrasse.x0 + 1.4;
+      b(g ? x0 : x1 - 0.04, y0, g ? x0 + 0.04 : x1, y1, 0, 0.9, '#a87443'); b(g ? x1 - 0.05 : x0, y0, g ? x1 : x0 + 0.05, y1, 0, h - 0.06, '#a87443');
+    } else if (m.t === 'canape') {
+      b(x0, y0, x1, y1, 0.08, h, '#64809c');
+      m.dos === 'g' ? b(x0, y0, x0 + 0.22, y1, h, 0.85, '#54708c') : b(x0, y0, x1, y0 + 0.2, h, 0.85, '#54708c');
+      if (m.dos === 'g') { b(x0, y0, x1, y0 + 0.16, h, 0.6, '#54708c'); b(x0, y1 - 0.16, x1, y1, h, 0.6, '#54708c'); }
+    } else if (m.t === 'wc') {
+      const r = m.mur === 'h'; b(r ? x0 + 0.03 : x0, r ? y0 : y0 + 0.03, r ? x1 - 0.03 : x1 - 0.18, r ? y1 - 0.18 : y1 - 0.03, 0, h, '#ffffff');
+      b(r ? x0 : x1 - 0.18, r ? y1 - 0.18 : y0, x1, y1, 0, 0.8, '#f1f5f9');
+    } else if (m.t === 'douche') {
+      b(x0, y0, x1, y1, 0, h, '#f1f5f9'); boite(x0, y0 < pl.maison.y0 + 1 ? y1 - 0.02 : y0, x1, y0 < pl.maison.y0 + 1 ? y1 : y0 + 0.02, z + h, z + 1.9, mat('#a5dbe8', { transparent: true, opacity: 0.35 }));
+    } else if (m.t === 'lavabo') { b(x0, y0, x1, y1, 0.1, h - 0.12, '#c79a63'); b(x0, y0, x1, y1, h - 0.12, h, '#ffffff'); }
+    else if (m.t === 'plan') { b(x0, y0, x1, y1, 0, h - 0.05, '#f1ede4'); b(x0, y0, x1, y1, h - 0.05, h, '#6b7280'); }
+    else if (m.t === 'plaque') b(x0, y0, x1, y1, h - 0.03, h, '#111827');
+    else if (m.t === 'evier') b(x0, y0, x1, y1, h - 0.03, h, '#d1d5db');
+    else b(x0, y0, x1, y1, m.z || 0, h, { bois: '#b98a56', armoire: '#a87443', penderie: '#c7a577', tapis: '#d9b7a3', tv: '#111827', frigo: '#dfe3e8', machine: '#f8fafc' }[m.t]);
+  }
+
+  function toit4Pans(x0, y0, x1, y1, z, h, m, parent) {
+    const X = x => x - L2, Z = y => P2 - y;
+    const lx = x1 - x0, ly = y1 - y0;
+    const v = [];
+    const tri = (a, b, c) => v.push(...a, ...b, ...c);
+    const A = [X(x0), z, Z(y0)], B = [X(x1), z, Z(y0)], Cc = [X(x1), z, Z(y1)], D = [X(x0), z, Z(y1)];
+    let R1, R2;
+    if (lx >= ly) { const hd = ly / 2; R1 = [X(x0 + hd), z + h, Z(y0 + hd)]; R2 = [X(x1 - hd), z + h, Z(y0 + hd)];
+      tri(A, B, R2); tri(A, R2, R1); tri(Cc, D, R1); tri(Cc, R1, R2); tri(D, A, R1); tri(B, Cc, R2);
+    } else { const hd = lx / 2; R1 = [X(x0 + hd), z + h, Z(y0 + hd)]; R2 = [X(x0 + hd), z + h, Z(y1 - hd)];
+      tri(A, B, R1); tri(B, Cc, R2); tri(B, R2, R1); tri(Cc, D, R2); tri(D, A, R1); tri(D, R1, R2);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+    g.computeVertexNormals();
+    const mesh = new THREE.Mesh(g, m); mesh.castShadow = true; mesh.receiveShadow = true;
+    parent.add(mesh);
+    // lignes de faîtage et d'arêtiers
+    const aretes = new THREE.BufferGeometry().setFromPoints([A, R1, B, R2, Cc, R2, D, R1, R1, R2].map(p => new THREE.Vector3(...p)));
+    const lignes = new THREE.LineSegments(aretes, new THREE.LineBasicMaterial({ color: '#7a2f17' }));
+    parent.add(lignes);
+  }
+
+  function voiture3D(cx, cy, z = 0) {
+    const g = new THREE.Group();
+    const caisse = mat('#c0392b'), vitre = mat('#2c3e50'), noir = mat('#111111');
+    const l = 1.78, L = 4.2;
+    const b = (x0, y0, x1, y1, z0, z1, m) => boite(cx + x0, cy + y0, cx + x1, cy + y1, z0, z1, m, g);
+    b(-l / 2, -L / 2, l / 2, L / 2, 0.32, 0.92, caisse);
+    b(-l / 2 + 0.12, -0.95, l / 2 - 0.12, 1.15, 0.92, 1.45, vitre);
+    b(-l / 2 + 0.16, -0.85, l / 2 - 0.16, 1.05, 1.45, 1.5, caisse);
+    b(-l / 2 + 0.1, L / 2 - 0.02, -l / 2 + 0.45, L / 2 + 0.01, 0.62, 0.78, mat('#fff3a0'));
+    b(l / 2 - 0.45, L / 2 - 0.02, l / 2 - 0.1, L / 2 + 0.01, 0.62, 0.78, mat('#fff3a0'));
+    b(-l / 2 + 0.1, -L / 2 - 0.01, -l / 2 + 0.45, -L / 2 + 0.02, 0.62, 0.78, mat('#e74c3c'));
+    b(l / 2 - 0.45, -L / 2 - 0.01, l / 2 - 0.1, -L / 2 + 0.02, 0.62, 0.78, mat('#e74c3c'));
+    const roueGeo = new THREE.CylinderGeometry(0.33, 0.33, 0.24, 18);
+    for (const [dx, dy] of [[-l / 2, 1.3], [l / 2, 1.3], [-l / 2, -1.3], [l / 2, -1.3]]) {
+      const w = new THREE.Mesh(roueGeo, noir);
+      w.rotation.z = Math.PI / 2; w.position.set(cx + dx - L2, 0.37, P2 - (cy + dy)); w.castShadow = true; g.add(w);
+    }
+    g.position.y = z;
+    scene.add(g);
+  }
+
+  // Interface 3D
+  let toitVisible = false, etiqVisible = true;
+  const majVisibilite = () => {
+    groupeToit.visible = toitVisible;
+    groupeEtiq.visible = etiqVisible;
+    $('#bToit').classList.toggle('on', toitVisible);
+    $('#bToit').textContent = toitVisible ? 'Toit ✓' : 'Toit';
+    $('#bEtiq').classList.toggle('on', etiqVisible);
+  };
+  $('#bToit').onclick = () => { toitVisible = !toitVisible; if (toitVisible) etiqVisible = false; majVisibilite(); };
+  $('#bEtiq').onclick = () => { etiqVisible = !etiqVisible; majVisibilite(); };
+  const vueInitiale = () => {
+    const portrait = camera.aspect < 0.8;
+    camera.position.set(portrait ? -4 : -9, portrait ? 29 : 19, portrait ? 25 : 18);
+    controls.target.set(0, 0, 0); controls.update();
+  };
+  $('#bRecentrer').onclick = vueInitiale;
+  $('#bDessus').onclick = () => { camera.position.set(0, 42, 0.01); controls.target.set(0, 0, 0); controls.update(); };
+  majVisibilite();
+
+  const taille = () => {
+    const r = conteneur.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    renderer.setSize(r.width, r.height, false);
+    renderer.domElement.style.width = r.width + 'px'; renderer.domElement.style.height = r.height + 'px';
+    camera.aspect = r.width / r.height;
+    camera.fov = camera.aspect < 0.8 ? 62 : 50;
+    camera.updateProjectionMatrix();
+  };
+  V3.taille = taille;
+  V3.demarrer = () => { taille(); renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); }); };
+  V3.arreter = () => renderer.setAnimationLoop(null);
+  taille(); vueInitiale();
+  V3.pret = true; V3.enCours = false;
+  window.__scene3d = { scene, camera, renderer, controls };
+  $('#msg3d').style.display = 'none';
+  const ast = $('#astuce3d'); ast.style.opacity = 1; setTimeout(() => { ast.style.opacity = 0; }, 4000);
+  if (vueCourante === 'vue3d') V3.demarrer();
+}
+
+/* =====================================================================
+   NAVIGATION
+   ===================================================================== */
+let vueCourante = 'vue2d';
+function afficher(id) {
+  vueCourante = id;
+  document.querySelectorAll('.vue').forEach(v => v.classList.toggle('active', v.id === id));
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('actif', b.dataset.vue === id));
+  $('#outils2d').hidden = id !== 'vue2d';
+  $('#outils3d').hidden = id !== 'vue3d';
+  if (id === 'vue2d') { redimensionner2D(); }
+  if (id === 'vue3d') { if (V3.pret) V3.demarrer(); else initialiser3D(); } else if (V3.pret) V3.arreter();
+  if (id === 'vueSurf') remplirSurfaces();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => afficher(b.dataset.vue));
+window.addEventListener('resize', () => {
+  const ancien = { W, H };
+  if (vueCourante === 'vue2d') {
+    redimensionner2D();
+    if (ancien.W) { vue.ox += (W - ancien.W) / 2; vue.oy += (H - ancien.H) / 2; }
+  }
+  if (vueCourante === 'vue3d' && V3.pret) V3.taille();
+});
+// Bouton « retour » d'Android dans l'APK : revenir au plan 2D avant de quitter
+const Cap = window.Capacitor;
+if (Cap && Cap.isNativePlatform && Cap.isNativePlatform() && Cap.Plugins && Cap.Plugins.App) {
+  Cap.Plugins.App.addListener('backButton', () => { if (vueCourante !== 'vue2d') afficher('vue2d'); else Cap.Plugins.App.exitApp(); });
+}
+
+redimensionner2D();
+ajuster();
+setTimeout(() => { $('#astuce2d').style.opacity = 0; }, 5000);
+remplirSurfaces();
+window.__plan = { PLAN, CONFIG, calculerSurfaces, vue, afficher, exporterPNG };
+const ko = PLAN.verifs.filter(v => !v.ok);
+if (ko.length) console.warn('Cotes incohérentes :', ko);
+</script>
+</body>
+</html>
