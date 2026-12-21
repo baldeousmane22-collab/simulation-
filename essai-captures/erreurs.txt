@@ -1,2 +1,0 @@
-12-21 22:33:59.561  2720  2893 E chromium: [ERROR:simple_version_upgrade.cc(152)] Failed to write a new fake index.
-12-21 22:34:03.059  2880  2974 E chromium: [ERROR:font_unique_name_lookup_android.cc(219)] Received platform font handle invalid, fd: -1
