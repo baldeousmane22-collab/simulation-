@@ -1,0 +1,48 @@
+# Essai de l'APK publié sur un téléphone Android virtuel (branche de travail uniquement)
+name: Essai APK plan V2
+on:
+  push:
+    branches: ['claude/charming-fermi-2hlhqx']
+    paths: ['.github/workflows/essai-apk-plan-v2.yml']
+permissions:
+  contents: read
+jobs:
+  essai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          curl -sSfL -o app.apk https://github.com/baldeousmane22-collab/simulation-/releases/download/plan-maison-garage-v2/PlanMaisonGarageV2.apk
+          cat > essai.sh <<'FIN'
+          set -x
+          mkdir -p captures
+          adb install app.apk
+          adb shell settings put global airplane_mode_on 1
+          adb shell cmd connectivity airplane-mode enable
+          adb logcat -c
+          adb shell am start -W -n fr.plan.maisongaragev2/.MainActivity
+          sleep 15; adb exec-out screencap -p > captures/1-plan2d.png
+          adb shell input tap 540 2220; sleep 20; adb exec-out screencap -p > captures/2-3d.png
+          adb shell input swipe 300 1200 800 1200 600; sleep 4; adb exec-out screencap -p > captures/3-3d-tournee.png
+          adb shell input tap 900 2220; sleep 4; adb exec-out screencap -p > captures/4-surfaces.png
+          adb shell input keyevent 4; sleep 3; adb exec-out screencap -p > captures/5-retour.png
+          adb shell pidof fr.plan.maisongaragev2 | tee captures/processus.txt
+          adb logcat -d > captures/logcat.txt
+          grep -E "FATAL EXCEPTION|Capacitor/Console|chromium.*(ERROR|Uncaught)" captures/logcat.txt | tee captures/erreurs.txt || true
+          test -s captures/processus.txt
+          FIN
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          script: bash essai.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: captures
+          path: captures/
