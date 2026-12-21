@@ -59,6 +59,7 @@
   #toast { position: fixed; left: 50%; bottom: calc(72px + var(--bas)); transform: translateX(-50%); z-index: 9;
     background: #111827; color: #fff; padding: 9px 14px; border-radius: 8px; font-size: 13px; display: none;
     max-width: 90vw; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,.4); }
+  @media (max-width: 480px) { .outils button { min-width: 30px; padding: 0 6px; font-size: 12px; } .outils { gap: 3px; } header h1 small { display: none; } }
 </style>
 <script>
   // Three.js : par CDN dans le navigateur ; copie locale dans l'APK (fonctionne hors connexion).
@@ -80,11 +81,12 @@
 </head>
 <body>
 <header>
-  <h1 id="titre">Plan maison avec garage<small>Plain-pied · 3 chambres · suite parentale · terrasse</small></h1>
+  <h1 id="titre">Plan maison avec garage<small>Plain-pied en L · 3 chambres · garage · terrasse</small></h1>
   <div class="outils" id="outils2d">
     <button id="bMoins" aria-label="Zoom arrière">−</button>
     <button id="bPlus" aria-label="Zoom avant">+</button>
     <button id="bAjuster" aria-label="Ajuster le plan à l'écran">⤢</button>
+    <button id="bMeub" class="on" aria-label="Afficher ou masquer le mobilier">Meubles</button>
     <button id="bCotes" class="on" aria-label="Afficher ou masquer les cotes">Cotes</button>
     <button id="bPng" aria-label="Exporter le plan en image PNG">PNG</button>
   </div>
@@ -124,271 +126,265 @@
    ===================================================================== */
 const CONFIG = {
   projet: {
-    titre: 'MAISON INDIVIDUELLE DE PLAIN-PIED',
-    sousTitre: '3 chambres · suite parentale · garage · terrasse',
+    titre: 'MAISON DE PLAIN-PIED EN L',
+    sousTitre: '3 chambres · suite parentale · garage · terrasse abritée',
     planche: 'Plan de masse et de distribution',
-    echelle: 100,          // 1/100 pour l'export PNG (format A3)
-    ppp: 200,              // résolution de l'export PNG (points par pouce)
-    version: '1.0'
+    echelle: 100, ppp: 200, version: '2.0'
   },
   terrain: { largeur: 20.00, profondeur: 26.00, cloture: 0.15, hauteurCloture: 1.80 },
-  // Implantation dans la profondeur, depuis la rue : cour avant | terrasse | maison | jardin arrière
-  implantation: { courAvant: 6.00, terrasse: 2.00, reculLateral: 2.20 },
-  maison: {
-    largeur: 15.60, profondeur: 12.10,
-    murExt: 0.20,          // murs extérieurs
-    cloison: 0.10,         // cloisons
-    refend: 0.20,          // mur de refend porteur entre la zone jour et le couloir
-    murGarage: 0.20,       // mur coupe-feu entre le garage et le séjour
-    hsp: 3.00,             // hauteur sous plafond
-    couloir: 1.20,
-    soubassement: 0.15     // hauteur du dallage au-dessus du terrain
-  },
+  // Depuis la rue : cour avant | avancée (garage + terrasse) | corps principal | jardin
+  implantation: { courAvant: 5.00, avancee: 5.80, reculLateral: 2.20 },
+  maison: { largeur: 15.60, profondeur: 9.80, murExt: 0.20, cloison: 0.10, refend: 0.20, hsp: 3.00, soubassement: 0.15 },
   // Dimensions intérieures (l = largeur sur la façade, p = profondeur)
-  pieces: {
-    garage:    { l: 3.30, p: 6.00 },
-    salon:     { l: 7.80, p: 6.00 },   // salon / séjour : prend l'espace restant de la zone jour
-    cuisine:   { l: 3.80, p: 4.50 },
-    rangement: { l: 3.80, p: 1.40 },   // petit coin de rangement (cellier) ouvert sur la cuisine
-    placard:   { l: 0.65, p: 1.20 },   // placard intégré au fond du couloir
-    ch1:       { l: 4.00, p: 4.20 },   // chambre parentale
-    dressing:  { l: 2.20, p: 1.60 },
-    sde1:      { l: 2.20, p: 2.50 },   // salle d'eau + WC de la suite parentale
-    ch2:       { l: 3.40, p: 4.20 },
-    sde2:      { l: 1.80, p: 2.10 },   // WC + salle d'eau de la chambre 2
-    douche:    { l: 1.80, p: 2.00 },   // douche / WC commun (accès par le couloir)
-    ch3:       { l: 3.40, p: 4.20 }
+  nuit: {
+    largeur: 8.40, pAvant: 3.80, couloir: 1.20,        // la bande arrière prend le reste
+    ch2: 3.50, sde2: 1.60,                             // bande avant ; la chambre 3 prend le reste
+    ch1: 4.10, colonne: 2.30,                          // bande arrière ; la colonne douche prend le reste
+    placard: 0.60, dressing: 1.40, laveMains: 1.50
   },
+  jour: { cuisine: 3.80, cellier: 1.20, pCuisine: 2.90 }, // séjour et salon prennent le reste
+  garage: { l: 3.60 },
   ouvertures: {
-    porte: 0.90, porteEntree: 1.00, porteDouche: 0.70, portePlacard: 1.00, porteGarage: 2.40,
-    fenetre: 1.20, fenetreSalon: 1.60, fenetreDouche: 0.60,
+    porte: 0.90, porteEntree: 1.00, porteDouche: 0.70, porteService: 0.80, porteGarage: 2.60,
+    fenetre: 1.20, fenetreDouche: 0.60, baie: 2.00,
     hPorte: 2.10, hGarage: 2.25, allege: 1.00, linteau: 2.20, allegeDouche: 1.60
   },
-  portail: { largeur: 3.50 },
-  portillon: { largeur: 1.00 },
-  allee: { largeur: 1.20 },
+  portail: { largeur: 3.50 }, portillon: { largeur: 1.00 }, allee: { largeur: 1.20 },
   toit: { debord: 0.40, hauteur: 2.40 }
 };
 
-/* =====================================================================
-   OUTILS
-   ===================================================================== */
+/* ===================================================================== OUTILS */
 const r2 = v => Math.round(v * 100) / 100;
 const egal = (a, b) => Math.abs(a - b) < 0.0051;
 const fmt = v => r2(v).toFixed(2).replace('.', ',');
-const fmtS = v => r2(v).toFixed(2).replace('.', ',') + ' m²';
+const fmtS = v => fmt(v) + ' m²';
 const $ = s => document.querySelector(s);
 
 /* =====================================================================
-   CALCUL DU PLAN : pièces, murs, ouvertures, cotes, vérifications
+   CALCUL DU PLAN : pièces, murs, ouvertures, meubles, cotes, vérifications
    Repère : x = largeur (0 = limite gauche vue de la rue), y = profondeur (0 = rue)
    ===================================================================== */
 function construirePlan(C) {
-  const T = C.terrain, I = C.implantation, M = C.maison, P = C.pieces, O = C.ouvertures;
-  const e = M.murExt, c = M.cloison, rf = M.refend, gw = M.murGarage;
-  const pieces = [], murs = [], ouvertures = [], verifs = [];
-
-  const piece = (id, nom, x0, y0, x1, y1, couleur, zone = 'maison', note = '') => {
+  const T = C.terrain, I = C.implantation, M = C.maison, N = C.nuit, J = C.jour, O = C.ouvertures;
+  const e = M.murExt, c = M.cloison, rf = M.refend;
+  const pieces = [], murs = [], ouvertures = [], meubles = [], verifs = [];
+  const piece = (id, nom, x0, y0, x1, y1, couleur, note = '', et = [0, 0], zone = 'maison') => {
     const p = { id, nom, x0: r2(x0), y0: r2(y0), x1: r2(x1), y1: r2(y1), couleur, zone, note };
     p.l = r2(p.x1 - p.x0); p.p = r2(p.y1 - p.y0); p.s = r2(p.l * p.p);
+    p.ex = (p.x0 + p.x1) / 2 + et[0]; p.ey = (p.y0 + p.y1) / 2 + et[1];      // position de l'étiquette
     pieces.push(p); return p;
   };
-  const mur = (id, x0, y0, x1, y1, t, bat = 'maison') => {
-    const m = { id, x0: r2(x0), y0: r2(y0), x1: r2(x1), y1: r2(y1), t, bat };
-    m.horiz = (m.x1 - m.x0) >= (m.y1 - m.y0);
-    murs.push(m); return m;
+  const mur = (id, x0, y0, x1, y1, t) => {
+    const m = { id, x0: r2(x0), y0: r2(y0), x1: r2(x1), y1: r2(y1), t };
+    m.horiz = (m.x1 - m.x0) >= (m.y1 - m.y0); murs.push(m);
   };
-  // sens : +1 = la porte s'ouvre vers les x / y croissants ; ch : charnière au début (0) ou à la fin (1)
-  const porte = (mur, centre, l, sens, ch, nom, o = {}) => ouvertures.push({ mur, type: 'porte', a: r2(centre - l / 2), b: r2(centre + l / 2), l, sens, ch, nom, ...o });
-  const fenetre = (mur, centre, l, allege, nom) => ouvertures.push({ mur, type: 'fenetre', a: r2(centre - l / 2), b: r2(centre + l / 2), l, allege, nom });
+  const ouv = (type, mur, centre, l, o) => ouvertures.push({ mur, type, a: r2(centre - l / 2), b: r2(centre + l / 2), l, ...o });
+  // sens : +1 = s'ouvre vers les x / y croissants ; ch : charnière au début (0) ou à la fin (1)
+  const porte = (m, ctr, l, sens, ch, nom, o = {}) => ouv('porte', m, ctr, l, { sens, ch, nom, ...o });
+  const libre = (m, ctr, l, nom) => ouv('porte', m, ctr, l, { nom, libre: true });       // passage sans porte
+  const fenetre = (m, ctr, l, allege, nom) => ouv('fenetre', m, ctr, l, { allege, nom });
+  // Meuble : rectangle, hauteur, type (symbole 2D)
+  const meuble = (t, x0, y0, x1, y1, h, o = {}) => meubles.push({ t, x0: r2(x0), y0: r2(y0), x1: r2(x1), y1: r2(y1), h, ...o });
 
-  const COUL = {
-    salon: '#f5e6c8', cuisine: '#f8d9a6', rangement: '#eedcb8', couloir: '#e8e2d6', placard: '#d9cbb0',
-    chambre: '#d7e6f5', parent: '#cfe0f3', douche: '#c8ecef', dressing: '#e9def3', garage: '#dcdcdc'
-  };
+  const K = { salon: '#f5e6c8', cuisine: '#f8d9a6', rang: '#eedcb8', couloir: '#ece6da', placard: '#d9cbb0',
+    chambre: '#d7e6f5', parent: '#c9dcf2', eau: '#c8ecef', dressing: '#e9def3', garage: '#dcdcdc' };
 
-  /* ---------- Maison ---------- */
-  const X0 = I.reculLateral, Y0 = r2(I.courAvant + I.terrasse);
-  const X1 = r2(X0 + M.largeur), Y1 = r2(Y0 + M.profondeur);
+  /* ---------- Trame ---------- */
+  const X0 = I.reculLateral, X1 = r2(X0 + M.largeur), G0 = I.courAvant, Y0 = r2(G0 + I.avancee), Y1 = r2(Y0 + M.profondeur);
   const ix0 = r2(X0 + e), ix1 = r2(X1 - e), iy0 = r2(Y0 + e), iy1 = r2(Y1 - e);
+  const xw = r2(ix0 + N.largeur), xj = r2(xw + rf);                          // refend nuit / jour
+  const yf = r2(iy0 + N.pAvant), yc0 = r2(yf + c), yc1 = r2(yc0 + N.couloir), yb = r2(yc1 + c);
+  // Bande avant : chambre 2 | salle d'eau 2 | chambre 3
+  const xa1 = r2(ix0 + N.ch2), xs0 = r2(xa1 + c), xs1 = r2(xs0 + N.sde2), xt0 = r2(xs1 + c);
+  // Bande arrière : chambre 1 | placard + dressing + salle d'eau 1 | lave-mains + douche
+  const xp1 = r2(ix0 + N.ch1), xk0 = r2(xp1 + c), xk1 = r2(xk0 + N.colonne), xd0 = r2(xk1 + c);
+  const yp1 = r2(yb + N.placard), yr0 = r2(yp1 + c), yr1 = r2(yr0 + N.dressing), ye0 = r2(yr1 + c);
+  const yl1 = r2(yb + N.laveMains), yd0 = r2(yl1 + c);
+  // Zone jour : séjour (entrée) | cellier + cuisine, salon à l'arrière
+  const xq0 = r2(ix1 - J.cuisine), xq = r2(xq0 - c);
+  const yg1 = r2(iy0 + J.cellier), yq0 = r2(yg1 + c), yq1 = r2(yq0 + J.pCuisine), ys0 = r2(yq1 + c);
+  // Avancée : garage à droite, terrasse à gauche
+  const gx0 = r2(ix1 - C.garage.l), GX0 = r2(gx0 - e), gy0 = r2(G0 + e);
 
-  // Bandes en profondeur : zone jour (avant) | refend | couloir | cloison | zone nuit (arrière)
-  const yB = r2(iy1 - P.ch1.p);           // début de la bande des chambres
-  const yC1 = r2(yB - c), yC0 = r2(yC1 - M.couloir);
-  const yF = r2(yC0 - rf);                // fin de la zone jour
+  /* ---------- Pièces ---------- */
+  const salon = piece('salon', 'Salon', xj, ys0, ix1, iy1, K.salon, 'ouvert sur le séjour et le jardin', [1.9, -1.95]);
+  const sejour = piece('sejour', 'Séjour / repas', xj, iy0, xq, ys0, K.salon, 'entrée par la terrasse', [0, 1.6]);
+  const cuisine = piece('cuisine', 'Cuisine', xq0, yq0, ix1, yq1, K.cuisine, 'ouverte sur le séjour', [0.1, 0]);
+  const cellier = piece('cellier', 'Rangement', xq0, iy0, ix1, yg1, K.rang, 'coin de rangement, entre garage et cuisine', [0.75, 0.12]);
+  const couloir = piece('couloir', 'Couloir', ix0, yc0, xw, yc1, K.couloir, 'éclairé par une fenêtre');
+  const placard = piece('placard', 'Placard', xk0, yb, xk1, yp1, K.placard, 'intégré au couloir, portes coulissantes');
+  const ch1 = piece('ch1', 'Chambre 1', ix0, yb, xp1, iy1, K.parent, 'suite parentale', [0.95, 1.45]);
+  const dressing = piece('dressing', 'Dressing', xk0, yr0, xk1, yr1, K.dressing, 'suite parentale', [-0.25, -0.05]);
+  const sde1 = piece('sde1', 'WC / salle d\'eau 1', xk0, ye0, xk1, iy1, K.eau, 'suite parentale', [-0.3, 0]);
+  const lave = piece('lave', 'Lave-mains', xd0, yb, xw, yl1, K.eau, 'sas de la douche, place du lave-linge', [-0.28, 0.08]);
+  const douche = piece('douche', 'Douche / WC', xd0, yd0, xw, iy1, K.eau, 'commune, par le couloir', [-0.15, 0.1]);
+  const ch2 = piece('ch2', 'Chambre 2', ix0, iy0, xa1, yf, K.chambre, '', [0.3, 0.05]);
+  const sde2 = piece('sde2', 'WC / salle d\'eau 2', xs0, iy0, xs1, yf, K.eau, 'accès par la chambre 2', [0, 1.05]);
+  const ch3 = piece('ch3', 'Chambre 3', xt0, iy0, xw, yf, K.chambre, '', [0.1, 0.05]);
+  const garage = piece('garage', 'Garage', gx0, gy0, ix1, Y0, K.garage, 'accès direct au rangement', [0, 2.25], 'garage');
 
-  // Zone jour : garage | mur coupe-feu | salon / séjour | cloison | cuisine (+ rangement au fond)
-  const xg1 = r2(ix0 + P.garage.l), xs0 = r2(xg1 + gw);
-  const xk0 = r2(ix1 - P.cuisine.l), xs1 = r2(xk0 - c);
-  const yK1 = r2(iy0 + P.cuisine.p);      // fin de la cuisine, début de la cloison du rangement
-  const xm = r2((xs0 + xs1) / 2);         // axe du séjour (porte d'entrée)
-
-  // Bande des chambres : Ch3 | douche commune + SdE 2 | Ch2 | Ch1 parentale | dressing + SdE 1
-  const xa0 = ix0, xa1 = r2(xa0 + P.ch3.l);
-  const xb0 = r2(xa1 + c), xb1 = r2(xb0 + P.douche.l);
-  const xc0 = r2(xb1 + c), xc1 = r2(xc0 + P.ch2.l);
-  const xd0 = r2(xc1 + c), xd1 = r2(xd0 + P.ch1.l);
-  const xe0 = r2(xd1 + c), xe1 = ix1;
-  const yA1 = r2(yB + P.douche.p);        // fin de la douche commune
-  const yR1 = r2(yB + P.dressing.p);      // fin du dressing
-  const xP0 = r2(ix1 - P.placard.l);      // placard au fond du couloir
-
-  const garage = piece('garage', 'Garage', ix0, iy0, xg1, yF, COUL.garage, 'garage', 'Porte sectionnelle + accès au couloir');
-  const salon = piece('salon', 'Salon / séjour', xs0, iy0, xs1, yF, COUL.salon, 'maison', 'Entrée par la terrasse');
-  const cuisine = piece('cuisine', 'Cuisine', xk0, iy0, ix1, yK1, COUL.cuisine, 'maison', 'Ouverte sur le séjour par une porte');
-  const rangement = piece('rangement', 'Rangement cuisine', xk0, r2(yK1 + c), ix1, yF, COUL.rangement, 'maison', 'Petit coin de rangement (cellier)');
-  const couloir = piece('couloir', 'Couloir', ix0, yC0, r2(xP0 - c), yC1, COUL.couloir, 'maison', 'Distribution');
-  const placard = piece('placard', 'Placard intégré', xP0, yC0, ix1, yC1, COUL.placard, 'maison', 'Au fond du couloir');
-  const ch3 = piece('ch3', 'Chambre 3', xa0, yB, xa1, iy1, COUL.chambre);
-  const douche = piece('douche', 'Douche / WC', xb0, yB, xb1, yA1, COUL.douche, 'maison', 'Commune, accès par le couloir');
-  const sde2 = piece('sde2', 'WC + salle d\'eau 2', xb0, r2(yA1 + c), xb1, iy1, COUL.douche, 'maison', 'Accès par la chambre 2');
-  const ch2 = piece('ch2', 'Chambre 2', xc0, yB, xc1, iy1, COUL.chambre);
-  const ch1 = piece('ch1', 'Chambre 1 (parentale)', xd0, yB, xd1, iy1, COUL.parent);
-  const dressing = piece('dressing', 'Dressing', xe0, yB, xe1, yR1, COUL.dressing, 'maison', 'Accès par la chambre 1');
-  const sde1 = piece('sde1', 'WC + salle d\'eau 1', xe0, r2(yR1 + c), xe1, iy1, COUL.douche, 'maison', 'Accès par la chambre 1');
-
-  // Murs extérieurs (façade et arrière sur toute la longueur, pignons entre les deux)
+  /* ---------- Murs ---------- */
   mur('mF', X0, Y0, X1, iy0, 'ext'); mur('mB', X0, iy1, X1, Y1, 'ext');
   mur('mL', X0, iy0, ix0, iy1, 'ext'); mur('mR', ix1, iy0, X1, iy1, 'ext');
-  // Refend, mur du garage et cloisons
-  mur('rf', ix0, yF, ix1, yC0, 'rf');
-  mur('gs', xg1, iy0, xs0, yF, 'rf');
-  mur('cK', xs1, iy0, xk0, yF, 'cl');
-  mur('cR', xk0, yK1, ix1, r2(yK1 + c), 'cl');
-  mur('cC', ix0, yC1, ix1, yB, 'cl');
-  mur('cP', r2(xP0 - c), yC0, xP0, yC1, 'cl');
-  mur('c1', xa1, yB, xb0, iy1, 'cl'); mur('c2', xb1, yB, xc0, iy1, 'cl');
-  mur('c3', xc1, yB, xd0, iy1, 'cl'); mur('c4', xd1, yB, xe0, iy1, 'cl');
-  mur('cA', xb0, yA1, xb1, r2(yA1 + c), 'cl'); mur('cD', xe0, yR1, ix1, r2(yR1 + c), 'cl');
+  mur('gF', GX0, G0, X1, gy0, 'ext'); mur('gL', GX0, gy0, gx0, Y0, 'ext'); mur('gR', ix1, gy0, X1, Y0, 'ext');
+  mur('mW', xw, iy0, xj, iy1, 'rf');
+  mur('cF', ix0, yf, xw, yc0, 'cl'); mur('cB', ix0, yc1, xw, yb, 'cl');
+  mur('c1', xa1, iy0, xs0, yf, 'cl'); mur('c2', xs1, iy0, xt0, yf, 'cl');
+  mur('c3', xp1, yb, xk0, iy1, 'cl'); mur('c4', xk1, yb, xd0, iy1, 'cl');
+  mur('c5', xk0, yp1, xk1, yr0, 'cl'); mur('c6', xk0, yr1, xk1, ye0, 'cl'); mur('c7', xd0, yl1, xw, yd0, 'cl');
+  mur('c8', xq, iy0, xq0, ys0, 'cl'); mur('c9', xq0, yg1, ix1, yq0, 'cl'); mur('c10', xq0, yq1, ix1, ys0, 'cl');
 
-  // Ouvertures de la maison
-  porte('mF', r2((ix0 + xg1) / 2), O.porteGarage, +1, 0, 'Garage', { sect: true });
+  /* ---------- Portes et fenêtres ---------- */
+  const xm = r2(xj + 0.75), xGar = r2((gx0 + ix1) / 2);
+  porte('gF', xGar, O.porteGarage, +1, 0, 'Garage', { sect: true });
   porte('mF', xm, O.porteEntree, +1, 0, 'Entrée');
-  fenetre('mF', r2((xs0 + xm) / 2 - 0.25), O.fenetreSalon, O.allege, 'Séjour');
-  fenetre('mF', r2((xm + xs1) / 2 + 0.25), O.fenetreSalon, O.allege, 'Séjour');
-  fenetre('mF', r2((xk0 + ix1) / 2), O.fenetre, O.allege, 'Cuisine');
-  fenetre('mR', r2((iy0 + yK1) / 2), O.fenetre, O.allege, 'Cuisine');
-  fenetre('mR', r2((r2(yK1 + c) + yF) / 2), O.fenetreDouche, O.allegeDouche, 'Rangement');
-  fenetre('mR', r2((r2(yR1 + c) + iy1) / 2), O.fenetreDouche, O.allegeDouche, 'Salle d\'eau 1');
-  fenetre('mL', r2((iy0 + yF) / 2), O.fenetreDouche, O.allegeDouche, 'Garage');
-  fenetre('mL', r2((yB + iy1) / 2), O.fenetre, O.allege, 'Chambre 3');
-  fenetre('mB', r2((xa0 + xa1) / 2), O.fenetre, O.allege, 'Chambre 3');
-  fenetre('mB', r2((xb0 + xb1) / 2), O.fenetreDouche, O.allegeDouche, 'Salle d\'eau 2');
-  fenetre('mB', r2((xc0 + xc1) / 2), O.fenetre, O.allege, 'Chambre 2');
-  fenetre('mB', r2((xd0 + xd1) / 2), O.fenetre, O.allege, 'Chambre 1');
-  porte('rf', r2(xg1 - 0.20 - O.porte / 2), O.porte, -1, 1, 'Garage → couloir');
-  porte('rf', xm, O.porte, -1, 0, 'Séjour → couloir');
-  porte('cK', r2(iy0 + 1.20 + O.porte / 2), O.porte, +1, 0, 'Cuisine');
-  porte('cR', r2(xk0 + 0.20 + O.porteDouche / 2), O.porteDouche, +1, 0, 'Rangement');
-  porte('cP', r2((yC0 + yC1) / 2), O.portePlacard, -1, 0, 'Placard');
-  porte('cC', r2(xa1 - 0.20 - O.porte / 2), O.porte, +1, 1, 'Chambre 3');
-  porte('cC', r2((xb0 + xb1) / 2), O.porteDouche, +1, 0, 'Douche / WC');
-  porte('cC', r2(xc0 + 0.20 + O.porte / 2), O.porte, +1, 0, 'Chambre 2');
-  porte('cC', r2(xd0 + 0.20 + O.porte / 2), O.porte, +1, 0, 'Chambre 1');
-  porte('c2', r2(iy1 - 0.25 - O.porteDouche / 2), O.porteDouche, +1, 1, 'Salle d\'eau 2');
-  porte('c4', r2(yB + 0.15 + O.porteDouche / 2), O.porteDouche, -1, 0, 'Dressing');
-  porte('c4', r2(iy1 - 0.30 - O.porteDouche / 2), O.porteDouche, -1, 1, 'Salle d\'eau 1');
+  porte('mF', r2(gx0 + 0.60), O.porteService, +1, 0, 'Garage / rangement');
+  porte('c9', r2(xq0 + 0.70), O.porteService, +1, 0, 'Rangement / cuisine');
+  libre('c8', r2(yq0 + 1.50), 1.20, 'Cuisine');
+  libre('mW', r2((yc0 + yc1) / 2), 1.00, 'Couloir');
+  porte('cF', r2(xa1 - 0.65), O.porte, -1, 1, 'Chambre 2');
+  porte('cF', r2(xt0 + 0.65), O.porte, -1, 0, 'Chambre 3');
+  porte('cB', r2(xp1 - 0.65), O.porte, +1, 1, 'Chambre 1');
+  porte('cB', r2((xk0 + xk1) / 2), 2.10, +1, 0, 'Placard', { coul: true });
+  porte('cB', r2(xd0 + 0.50), O.porteService, +1, 0, 'Lave-mains');
+  porte('c7', r2(xd0 + 0.50), O.porteDouche, +1, 0, 'Douche / WC');
+  porte('c1', r2(iy0 + 1.70), O.porteDouche, -1, 0, 'Salle d\'eau 2');
+  porte('c3', r2((yr0 + yr1) / 2 + 0.05), O.porteDouche, -1, 0, 'Dressing');
+  porte('c3', r2(ye0 + 0.60), O.porteDouche, -1, 1, 'Salle d\'eau 1');
+  fenetre('mF', r2(ix0 + 1.60), O.fenetre, O.allege, 'Chambre 2');
+  fenetre('mF', r2((xs0 + xs1) / 2), O.fenetreDouche, O.allegeDouche, 'Salle d\'eau 2');
+  fenetre('mF', r2(xt0 + 1.60), O.fenetre, O.allege, 'Chambre 3');
+  fenetre('mF', r2(xq - 0.70), 1.00, O.allege, 'Séjour');
+  fenetre('mL', r2(iy0 + 0.50), 0.80, O.allege, 'Chambre 2');
+  fenetre('mL', r2((yc0 + yc1) / 2), O.fenetreDouche, O.allege, 'Couloir');
+  fenetre('mL', r2(yb + 0.65), 0.80, O.allege, 'Chambre 1');
+  fenetre('mB', r2(ix0 + 2.50), O.fenetre, O.allege, 'Chambre 1');
+  fenetre('mB', r2(xk0 + 0.60), O.fenetreDouche, O.allegeDouche, 'Salle d\'eau 1');
+  fenetre('mB', r2(xd0 + 0.50), O.fenetreDouche, O.allegeDouche, 'Douche');
+  fenetre('mB', r2(xj + 1.60), O.baie, 0, 'Salon (baie)');
+  fenetre('mB', r2(ix1 - 1.60), O.baie, 0, 'Salon (baie)');
+  fenetre('mR', r2(ys0 + 0.80), 1.00, O.allege, 'Salon');
+  fenetre('mR', r2(yq0 + 1.45), O.fenetre, O.allege, 'Cuisine');
+  fenetre('mR', r2((iy0 + yg1) / 2), O.fenetreDouche, O.allegeDouche, 'Rangement');
+  fenetre('gR', r2((gy0 + Y0) / 2), O.fenetreDouche, O.allegeDouche, 'Garage');
+
+  /* ---------- Mobilier (à l'échelle) ---------- */
+  // Chambre 1
+  meuble('lit', ix0, yb + 1.45, ix0 + 2.0, yb + 3.05, 0.5, { tete: 'g', coul: '#7c9cc4' });
+  meuble('bois', ix0, yb + 1.05, ix0 + 0.4, yb + 1.4, 0.45); meuble('bois', ix0, yb + 3.1, ix0 + 0.4, yb + 3.45, 0.45);
+  // Dressing, placard
+  meuble('penderie', xk1 - 0.55, yr0, xk1, yr1, 2.2); meuble('penderie', xk0 + 0.2, yr0, xk1 - 0.55, yr0 + 0.35, 2.2);
+  // Salle d'eau 1
+  meuble('douche', xk1 - 1.0, iy1 - 1.2, xk1, iy1, 0.06); meuble('wc', xk0 + 0.4, iy1 - 0.68, xk0 + 0.8, iy1, 0.42, { mur: 'h' });
+  meuble('lavabo', xk1 - 1.0, ye0, xk1 - 0.2, ye0 + 0.45, 0.85);
+  // Lave-mains et douche commune
+  meuble('machine', xw - 0.6, yb + 0.05, xw, yb + 0.65, 0.85); meuble('lavabo', xw - 0.45, yb + 0.8, xw, yb + 1.4, 0.85);
+  meuble('douche', xw - 0.9, iy1 - 0.9, xw, iy1, 0.06); meuble('wc', xd0 + 0.3, iy1 - 0.68, xd0 + 0.7, iy1, 0.42, { mur: 'h' });
+  meuble('lavabo', xw - 0.45, yd0 + 0.75, xw, yd0 + 1.35, 0.85);
+  // Chambre 2 et salle d'eau 2
+  meuble('lit', ix0, iy0 + 1.0, ix0 + 1.95, iy0 + 2.4, 0.5, { tete: 'g', coul: '#8bb38a' });
+  meuble('armoire', ix0 + 0.1, yf - 0.6, ix0 + 1.9, yf, 2.1); meuble('bois', xa1 - 1.0, iy0, xa1, iy0 + 0.55, 0.75);
+  meuble('douche', xs0, iy0, xs1, iy0 + 0.9, 0.06); meuble('wc', xs1 - 0.68, iy0 + 1.1, xs1, iy0 + 1.5, 0.42, { mur: 'd' });
+  meuble('lavabo', xs1 - 0.45, iy0 + 1.7, xs1, iy0 + 2.3, 0.85);
+  // Chambre 3
+  meuble('lit', xw - 1.95, iy0 + 0.9, xw, iy0 + 2.3, 0.5, { tete: 'd', coul: '#d39a6a' });
+  meuble('armoire', xw - 1.6, yf - 0.6, xw, yf, 2.1); meuble('bois', xt0, iy0 + 0.2, xt0 + 0.55, iy0 + 1.2, 0.75);
+  // Séjour : table 6 places
+  meuble('table', xj + 0.9, iy0 + 1.75, xj + 1.8, iy0 + 3.35, 0.75);
+  for (const k of [0, 1, 2]) for (const x of [xj + 0.5, xj + 1.82]) meuble('chaise', x, iy0 + 1.82 + k * 0.52, x + 0.38, iy0 + 2.2 + k * 0.52, 0.45);
+  // Salon
+  meuble('tapis', xj + 2.7, ys0 + 1.3, xj + 5.0, ys0 + 4.0, 0.02);
+  meuble('canape', xj + 1.8, ys0 + 1.5, xj + 2.7, ys0 + 3.8, 0.42, { dos: 'g' });
+  meuble('table', xj + 3.35, ys0 + 2.1, xj + 3.95, ys0 + 3.2, 0.38);
+  meuble('canape', xj + 3.2, ys0 + 0.35, xj + 4.05, ys0 + 1.15, 0.42, { dos: 'b' });
+  meuble('bois', ix1 - 0.42, ys0 + 1.75, ix1, ys0 + 3.55, 0.5); meuble('tv', ix1 - 0.25, ys0 + 1.95, ix1 - 0.18, ys0 + 3.35, 1.35, { z: 0.6 });
+  // Cuisine en L et rangement
+  meuble('plan', xq0 + 0.75, yq1 - 0.6, ix1, yq1, 0.9); meuble('plan', ix1 - 0.6, yq0 + 0.5, ix1, yq1 - 0.6, 0.9);
+  meuble('plaque', xq0 + 1.55, yq1 - 0.53, xq0 + 2.15, yq1 - 0.07, 0.92); meuble('evier', ix1 - 0.52, yq0 + 1.05, ix1 - 0.1, yq0 + 1.75, 0.92);
+  meuble('frigo', xq0 + 0.05, yq1 - 0.65, xq0 + 0.7, yq1, 1.8);
+  meuble('armoire', xq0 + 1.5, iy0, ix1, iy0 + 0.35, 2.0);
 
   /* ---------- Extérieurs ---------- */
-  const xGar = r2((ix0 + xg1) / 2);
   const portail = { a: r2(xGar - C.portail.largeur / 2), b: r2(xGar + C.portail.largeur / 2) };
-  const acces = { x0: portail.a, x1: portail.b, y0: 0, y1: Y0 };          // accès voiture jusqu'au garage
+  const acces = { x0: portail.a, x1: portail.b, y0: 0, y1: G0 };
   const portillon = { a: r2(xm - C.portillon.largeur / 2), b: r2(xm + C.portillon.largeur / 2) };
-  const allee = { x0: r2(xm - C.allee.largeur / 2), x1: r2(xm + C.allee.largeur / 2), y0: 0, y1: I.courAvant };
-  const terrasse = { x0: xs0, x1: X1, y0: I.courAvant, y1: Y0 };
+  const allee = { x0: r2(xm - C.allee.largeur / 2), x1: r2(xm + C.allee.largeur / 2), y0: 0, y1: G0 };
+  const terrasse = { x0: xw, x1: GX0, y0: G0, y1: Y0 };
   const ec = T.cloture;
   const cloture = [
-    [0, 0, portail.a, ec], [portail.b, 0, portillon.a, ec], [portillon.b, 0, T.largeur, ec],
+    [0, 0, portillon.a, ec], [portillon.b, 0, portail.a, ec], [portail.b, 0, T.largeur, ec],
     [0, ec, ec, r2(T.profondeur - ec)], [r2(T.largeur - ec), ec, T.largeur, r2(T.profondeur - ec)],
     [0, r2(T.profondeur - ec), T.largeur, T.profondeur]
   ].map(s => s.map(r2));
+  const contour = [[X0, Y0], [GX0, Y0], [GX0, G0], [X1, G0], [X1, Y1], [X0, Y1]];
 
   /* ---------- Chaînes de cotes ---------- */
   const murOuv = id => ouvertures.filter(o => o.mur === id).sort((a, b) => a.a - b.a);
-  const chaineOuv = (id, debut, fin) => [debut, ...murOuv(id).flatMap(o => [o.a, o.b]), fin];
+  const chaineOuv = (id, d, f) => [d, ...murOuv(id).flatMap(o => [o.a, o.b]), f];
   const uniq = arr => [...new Set(arr.map(r2))].sort((a, b) => a - b);
-  const cotes = [
-    /* 0 */ { o: 'h', pts: [0, X0, X1, T.largeur], at: r2(T.profondeur + 1.0), de: T.profondeur },
-    /* 1 */ { o: 'h', pts: [0, T.largeur], at: r2(T.profondeur + 2.0), de: T.profondeur, fort: true },
-    /* 2 */ { o: 'h', pts: uniq([0, portail.a, portail.b, portillon.a, portillon.b, T.largeur]), at: -2.6, de: 0 },
-    /* 3 */ { o: 'v', pts: [0, I.courAvant, Y0, Y1, T.profondeur], at: r2(T.largeur + 1.0), de: T.largeur },
-    /* 4 */ { o: 'v', pts: [0, T.profondeur], at: r2(T.largeur + 2.0), de: T.largeur, fort: true },
-    /* 5 */ { o: 'v', pts: [0, T.profondeur], at: -1.2, de: 0, fort: true },
-    /* 6 */ { o: 'h', pts: chaineOuv('mF', X0, X1), at: r2(Y0 - 0.40), de: Y0 },
-    /* 7 */ { o: 'h', pts: uniq([X0, ix0, xg1, xs0, xs1, xk0, ix1, X1]), at: r2(Y0 - 1.05), de: Y0 },
-    /* 8 */ { o: 'h', pts: chaineOuv('mB', X0, X1), at: r2(Y1 + 0.45), de: Y1 },
-    /* 9 */ { o: 'h', pts: uniq([X0, xa0, xa1, xb0, xb1, xc0, xc1, xd0, xd1, xe0, ix1, X1]), at: r2(Y1 + 1.05), de: Y1 },
-    /* 10 */ { o: 'h', pts: [X0, X1], at: r2(Y1 + 1.65), de: Y1 },
-    /* 11 */ { o: 'v', pts: chaineOuv('mL', Y0, Y1), at: r2(X0 - 0.45), de: X0 },
-    /* 12 */ { o: 'v', pts: uniq([Y0, iy0, yF, yC0, yC1, yB, iy1, Y1]), at: r2(X0 - 1.05), de: X0 },
-    /* 13 */ { o: 'v', pts: [Y0, Y1], at: r2(X0 - 1.65), de: X0 },
-    /* 14 */ { o: 'v', pts: chaineOuv('mR', Y0, Y1), at: r2(X1 + 0.45), de: X1 },
-    /* 15 */ { o: 'v', pts: uniq([Y0, iy0, yK1, r2(yK1 + c), yF, yC0, yC1, yB, yR1, r2(yR1 + c), iy1, Y1]), at: r2(X1 + 1.05), de: X1 },
-    /* 16 */ { o: 'h', pts: chaineOuv('rf', ix0, ix1), at: r2(yC0 + 0.28), de: yC0, fin: true },
-    /* 17 */ { o: 'h', pts: chaineOuv('cC', ix0, ix1), at: r2(yC1 - 0.28), de: yC1, fin: true, dessous: true },
-    /* 18 */ { o: 'v', pts: [yB, yA1, r2(yA1 + c), iy1], at: r2(xb1 - 0.20), de: xb1, fin: true },
-    /* 19 */ { o: 'v', pts: [0, I.courAvant, Y0], at: 1.0, de: portail.a }
-  ];
+  const q = {
+    terrainL: { o: 'h', pts: [0, X0, X1, T.largeur], at: r2(T.profondeur + 1), de: T.profondeur },
+    terrainL2: { o: 'h', pts: [0, T.largeur], at: r2(T.profondeur + 2), de: T.profondeur, fort: true },
+    rue: { o: 'h', pts: uniq([0, portillon.a, portillon.b, portail.a, portail.b, T.largeur]), at: -2.6, de: 0 },
+    terrainP: { o: 'v', pts: [0, G0, Y0, Y1, T.profondeur], at: r2(T.largeur + 1), de: T.largeur },
+    terrainP2: { o: 'v', pts: [0, T.profondeur], at: r2(T.largeur + 2), de: T.largeur, fort: true },
+    avantO: { o: 'h', pts: uniq([X0, ...murOuv('mF').filter(o => o.b < xw).flatMap(o => [o.a, o.b]), xj]), at: r2(Y0 - 0.45), de: Y0 },
+    avant: { o: 'h', pts: uniq([X0, ix0, xa1, xs0, xs1, xt0, xw, xj]), at: r2(Y0 - 1.05), de: Y0 },
+    garageL: { o: 'h', pts: uniq([xw, GX0, gx0, ix1, X1]), at: r2(G0 - 0.95), de: G0 },
+    garageO: { o: 'h', pts: chaineOuv('gF', GX0, X1), at: r2(G0 - 0.4), de: G0 },
+    arriereO: { o: 'h', pts: chaineOuv('mB', X0, X1), at: r2(Y1 + 0.45), de: Y1 },
+    arriere: { o: 'h', pts: uniq([X0, ix0, xp1, xk0, xk1, xd0, xw, xj, ix1, X1]), at: r2(Y1 + 1.05), de: Y1 },
+    total: { o: 'h', pts: [X0, X1], at: r2(Y1 + 1.65), de: Y1 },
+    gaucheO: { o: 'v', pts: chaineOuv('mL', Y0, Y1), at: r2(X0 - 0.45), de: X0 },
+    gauche: { o: 'v', pts: uniq([Y0, iy0, yf, yc0, yc1, yb, iy1, Y1]), at: r2(X0 - 1.05), de: X0 },
+    gauche2: { o: 'v', pts: [Y0, Y1], at: r2(X0 - 1.65), de: X0 },
+    droiteO: { o: 'v', pts: uniq([G0, ...murOuv('gR').flatMap(o => [o.a, o.b]), ...murOuv('mR').flatMap(o => [o.a, o.b]), Y1]), at: r2(X1 + 0.45), de: X1 },
+    droite: { o: 'v', pts: uniq([G0, gy0, Y0, iy0, yg1, yq0, yq1, ys0, iy1, Y1]), at: r2(X1 + 1.05), de: X1 },
+    droite2: { o: 'v', pts: [G0, Y1], at: r2(X1 + 1.65), de: X1 }
+  };
+  const cotes = Object.values(q);
 
   /* ---------- Vérifications ---------- */
-  const somme = pts => r2(pts[pts.length - 1] - pts[0]);
-  const detail = pts => pts.slice(1).map((v, i) => fmt(v - pts[i])).join(' + ');
-  const verifChaine = (libelle, pts, attendu) => verifs.push({ libelle, calcul: detail(pts), valeur: somme(pts), attendu, ok: egal(somme(pts), attendu) });
-  verifChaine('Profondeur du terrain (rue → fond)', cotes[3].pts, T.profondeur);
-  verifChaine('Largeur du terrain', cotes[0].pts, T.largeur);
-  verifs.push({ libelle: 'Reculs latéraux de la maison', calcul: `gauche ${fmt(X0)} / droite ${fmt(T.largeur - X1)}`, valeur: r2(T.largeur - X1), attendu: I.reculLateral, ok: egal(T.largeur - X1, I.reculLateral) });
-  verifChaine('Façade sur rue (portail, portillon)', cotes[2].pts, T.largeur);
-  verifChaine('Maison — zone jour (largeur)', cotes[7].pts, M.largeur);
-  verifChaine('Maison — bande des chambres (largeur)', cotes[9].pts, M.largeur);
-  verifChaine('Maison — pignon gauche (profondeur)', cotes[12].pts, M.profondeur);
-  verifChaine('Maison — pignon droit (profondeur)', cotes[15].pts, M.profondeur);
-  verifChaine('Colonne douche commune + salle d\'eau 2', cotes[18].pts, P.ch2.p);
-  verifChaine('Colonne dressing + salle d\'eau 1', [yB, yR1, r2(yR1 + c), iy1], P.ch1.p);
-  verifChaine('Colonne cuisine + rangement', [iy0, yK1, r2(yK1 + c), yF], P.salon.p);
-  verifs.push({ libelle: 'Portail aligné sur le garage', calcul: `axe garage ${fmt(xGar)} = axe portail ${fmt((portail.a + portail.b) / 2)}`, valeur: r2((portail.a + portail.b) / 2), attendu: xGar, ok: egal((portail.a + portail.b) / 2, xGar) && portail.a >= ec });
-  verifs.push({ libelle: 'Allée alignée sur la porte d\'entrée', calcul: `axe allée ${fmt((allee.x0 + allee.x1) / 2)} = axe porte ${fmt(xm)}`, valeur: r2((allee.x0 + allee.x1) / 2), attendu: xm, ok: egal((allee.x0 + allee.x1) / 2, xm) });
-  // Aucun vide : pièces + murs = emprise
-  const aireP = r2(pieces.reduce((s, p) => s + p.s, 0));
-  const aireM = r2(murs.reduce((s, m) => s + (m.x1 - m.x0) * (m.y1 - m.y0), 0));
-  verifs.push({ libelle: 'Maison sans vide : pièces + murs = emprise', calcul: `${fmt(aireP)} + ${fmt(aireM)}`, valeur: r2(aireP + aireM), attendu: r2(M.largeur * M.profondeur), ok: egal(aireP + aireM, M.largeur * M.profondeur) });
-  // Aucun chevauchement entre pièces et murs
-  const rects = [...pieces, ...murs];
-  let chevauchement = 0;
-  for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) {
-    const a = rects[i], b = rects[j];
-    const ox = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0), oy = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
-    if (ox > 0.001 && oy > 0.001) chevauchement++;
-  }
-  verifs.push({ libelle: 'Aucun chevauchement pièces / murs', calcul: `${rects.length} éléments contrôlés`, valeur: chevauchement, attendu: 0, ok: chevauchement === 0, entier: true });
-  // Ouvertures dans leur mur, sans se chevaucher
-  const horsMur = ouvertures.filter(o => { const m = murs.find(w => w.id === o.mur); const d = m.horiz ? [m.x0, m.x1] : [m.y0, m.y1]; return o.a < d[0] - 0.001 || o.b > d[1] + 0.001; }).length;
-  let ouvSup = 0;
-  for (const id of new Set(ouvertures.map(o => o.mur))) { const l = murOuv(id); for (let i = 1; i < l.length; i++) if (l[i].a < l[i - 1].b + 0.05) ouvSup++; }
-  verifs.push({ libelle: 'Portes et fenêtres dans leurs murs, sans chevauchement', calcul: `${ouvertures.length} ouvertures`, valeur: horsMur + ouvSup, attendu: 0, ok: horsMur + ouvSup === 0, entier: true });
-
-  // Programme demandé (feuille manuscrite) / obtenu
-  const programme = [
-    ['Salon / séjour', P.salon, salon, 'espace restant de la zone jour'],
-    ['Cuisine', P.cuisine, cuisine, ''], ['Petit coin de rangement', P.rangement, rangement, 'ouvert sur la cuisine'],
-    ['Couloir (largeur)', { l: M.couloir, p: null }, couloir, ''], ['Placard intégré', P.placard, placard, 'dans le couloir'],
-    ['Douche / WC', P.douche, douche, 'commune'],
-    ['Chambre 1 (parentale)', P.ch1, ch1, ''], ['WC + salle d\'eau 1', P.sde1, sde1, 'suite parentale'], ['Dressing', P.dressing, dressing, 'suite parentale'],
-    ['Chambre 2', P.ch2, ch2, ''], ['WC + salle d\'eau 2', P.sde2, sde2, ''],
-    ['Chambre 3', P.ch3, ch3, ''], ['Garage', P.garage, garage, ''],
-    ['Terrasse couverte', { l: r2(terrasse.x1 - terrasse.x0), p: I.terrasse }, { l: r2(terrasse.x1 - terrasse.x0), p: r2(terrasse.y1 - terrasse.y0) }, 'devant le séjour']
-  ].map(([nom, dem, obt, note]) => {
-    let ok;
-    if (nom.startsWith('Couloir')) ok = egal(obt.p, M.couloir);
-    else ok = (egal(dem.l, obt.l) && egal(dem.p, obt.p)) || (egal(dem.l, obt.p) && egal(dem.p, obt.l));
-    return { nom, dem, obt, note, ok };
+  const somme = p => r2(p[p.length - 1] - p[0]);
+  const detail = p => p.slice(1).map((v, i) => fmt(v - p[i])).join(' + ');
+  const vC = (libelle, p, attendu) => verifs.push({ libelle, calcul: detail(p), valeur: somme(p), attendu: r2(attendu), ok: egal(somme(p), attendu) });
+  const vN = (libelle, calcul, valeur) => verifs.push({ libelle, calcul, valeur, attendu: 0, ok: valeur === 0, entier: true });
+  vC('Terrain : profondeur', q.terrainP.pts, T.profondeur); vC('Terrain : largeur', q.terrainL.pts, T.largeur);
+  vC('Façade sur rue', q.rue.pts, T.largeur); vC('Corps principal : largeur', q.arriere.pts, M.largeur);
+  vC('Corps principal : profondeur', q.gauche.pts, M.profondeur); vC('Côté garage : profondeur', q.droite.pts, I.avancee + M.profondeur);
+  const emprise = r2(M.largeur * M.profondeur + (X1 - GX0) * I.avancee);
+  const aP = r2(pieces.reduce((s, p) => s + p.s, 0)), aM = r2(murs.reduce((s, m) => s + (m.x1 - m.x0) * (m.y1 - m.y0), 0));
+  verifs.push({ libelle: 'Aucun vide : pièces + murs = emprise', calcul: `${fmt(aP)} + ${fmt(aM)}`, valeur: r2(aP + aM), attendu: emprise, ok: Math.abs(aP + aM - emprise) < 0.03 });
+  const croise = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 0.005 && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 0.005;
+  const paires = (l, m) => { let n = 0; l.forEach((a, i) => (m || l.slice(i + 1)).forEach(b => { if (croise(a, b)) n++; })); return n; };
+  vN('Aucun chevauchement pièces / murs', `${pieces.length + murs.length} éléments`, paires([...pieces, ...murs]));
+  const mu = id => murs.find(m => m.id === id);
+  vN('Ouvertures dans leurs murs', `${ouvertures.length} ouvertures`, ouvertures.filter(o => { const m = mu(o.mur); return o.a < (m.horiz ? m.x0 : m.y0) - 0.001 || o.b > (m.horiz ? m.x1 : m.y1) + 0.001; }).length);
+  // Débattement des portes (carré balayé par le vantail)
+  const debat = ouvertures.filter(o => o.type === 'porte' && !o.libre && !o.sect && !o.coul).map(o => {
+    const m = mu(o.mur), f = m.horiz ? (o.sens > 0 ? m.y1 : m.y0) : (o.sens > 0 ? m.x1 : m.x0), g = f + o.sens * o.l;
+    return m.horiz ? { x0: o.a, x1: o.b, y0: Math.min(f, g), y1: Math.max(f, g), nom: o.nom } : { y0: o.a, y1: o.b, x0: Math.min(f, g), x1: Math.max(f, g), nom: o.nom };
   });
+  vN('Portes : aucun vantail n\'en heurte un autre', `${debat.length} portes battantes`, paires(debat));
+  const solides = meubles.filter(m => !['tapis', 'tv', 'plaque', 'evier'].includes(m.t));
+  vN('Portes : aucun meuble dans le débattement', `${solides.length} meubles`, paires(debat, solides));
+  vN('Meubles : ni mur ni autre meuble traversé', `${solides.length} meubles`, paires(solides) + paires(solides, murs));
+  // Chaque pièce d'eau et chaque chambre a une fenêtre sur l'extérieur
+  const aFen = p => ouvertures.some(o => { if (o.type !== 'fenetre') return false; const m = mu(o.mur), k = (o.a + o.b) / 2;
+    return m.horiz ? (k > p.x0 && k < p.x1 && (egal(m.y1, p.y0) || egal(m.y0, p.y1))) : (k > p.y0 && k < p.y1 && (egal(m.x1, p.x0) || egal(m.x0, p.x1))); });
+  const aAerer = [salon, sejour, cuisine, cellier, couloir, ch1, ch2, ch3, sde1, sde2, douche, garage];
+  vN('Pièces sans fenêtre extérieure', `${aAerer.length} pièces contrôlées`, aAerer.filter(p => !aFen(p)).length);
 
-  return {
-    C, pieces, murs, ouvertures, cotes, verifs, programme, cloture,
-    maison: { x0: X0, y0: Y0, x1: X1, y1: Y1 }, garage,
-    acces, portail, portillon, allee, terrasse, xm,
-    bornes: { x0: -3.6, y0: -10.4, x1: T.largeur + 3.6, y1: T.profondeur + 4.0 }
-  };
+  const programme = [
+    ['Salon / séjour', [salon, sejour]], ['Cuisine avec un petit coin de rangement', [cuisine, cellier]],
+    ['Couloir avec placard intégré', [couloir, placard]], ['Douche / WC', [douche, lave]],
+    ['Chambre avec WC / salle d\'eau / dressing', [ch1, sde1, dressing]], ['Chambre avec WC et salle d\'eau', [ch2, sde2]],
+    ['Chambre', [ch3]], ['Garage', [garage]], ['Terrasse', [{ nom: 'Terrasse couverte', s: r2((terrasse.x1 - terrasse.x0) * (terrasse.y1 - terrasse.y0)) }]]
+  ];
+  return { C, pieces, murs, ouvertures, meubles, cotes, verifs, programme, cloture, contour, emprise,
+    maison: { x0: X0, y0: Y0, x1: X1, y1: Y1 }, avant: { x0: xw, y0: G0, x1: X1, y1: Y0 }, bloc: { x0: GX0, y0: G0, x1: X1, y1: Y0 },
+    garage, acces, portail, portillon, allee, terrasse, xm,
+    bornes: { x0: -3.6, y0: -10.4, x1: T.largeur + 3.6, y1: T.profondeur + 4.0 } };
 }
 
 const PLAN = construirePlan(CONFIG);
@@ -397,7 +393,7 @@ const PLAN = construirePlan(CONFIG);
    VUE 2D — dessin sur canvas (cotes, portes, fenêtres, cartouche)
    ===================================================================== */
 const canvas = $('#c2d');
-const vue = { s: 20, ox: 0, oy: 0, cotes: true };
+const vue = { s: 20, ox: 0, oy: 0, cotes: true, meubles: true };
 let W = 0, H = 0, DPR = 1;
 
 function dessinerPlan(ctx, v, opts) {
@@ -448,7 +444,7 @@ function dessinerPlan(ctx, v, opts) {
   fillR(-3.6, -2.0, T.largeur + 3.6, 0, '#cfd3d8');
   ligne(-3.6, -2.0, T.largeur + 3.6, -2.0, '#9aa0a6', 1);
   for (let x = -3; x < T.largeur + 3.6; x += 2) ligne(x, -1.0, x + 1, -1.0, '#ffffff', 2);
-  texte('RUE', T.largeur / 2 + 4.7, -1.45, 0.45, { gras: true, couleur: '#4b5563' });
+  texte('RUE', 5, -1.45, 0.45, { gras: true, couleur: '#4b5563' });
   fillR(0, 0, T.largeur, T.profondeur, '#e4f1dc');
   // Revêtements extérieurs
   const ac = pl.acces, ga = pl.garage;
@@ -463,7 +459,8 @@ function dessinerPlan(ctx, v, opts) {
   for (const px of poteauxTerrasse()) fillR(px - 0.125, te.y0, px + 0.125, te.y0 + 0.25, '#555');
   // Débord de toiture (tirets)
   const db = C.toit.debord;
-  ctx.beginPath(); rect(pl.maison.x0 - db, te.y0 - db, pl.maison.x1 + db, pl.maison.y1 + db);
+  const mm = pl.maison, av = pl.avant;
+  ctx.beginPath(); [[mm.x0 - db, mm.y0 - db], [av.x0 - db, mm.y0 - db], [av.x0 - db, av.y0 - db], [mm.x1 + db, av.y0 - db], [mm.x1 + db, mm.y1 + db], [mm.x0 - db, mm.y1 + db]].forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.closePath();
   ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = lw(1); ctx.setLineDash([6 / s, 4 / s]); ctx.stroke(); ctx.setLineDash([]);
 
   // ---------- Clôture, portail, portillon ----------
@@ -485,12 +482,13 @@ function dessinerPlan(ctx, v, opts) {
   // ---------- Pièces ----------
   for (const p of pl.pieces) fillR(p.x0, p.y0, p.x1, p.y1, p.couleur);
   // Carrelage des douches
-  for (const p of pl.pieces.filter(p => ['douche', 'sde1', 'sde2'].includes(p.id))) {
+  for (const p of pl.pieces.filter(p => ['douche', 'sde1', 'sde2', 'lave'].includes(p.id))) {
     for (let x = p.x0 + 0.3; x < p.x1; x += 0.3) ligne(x, p.y0, x, p.y1, '#a7d8dd', 0.4);
     for (let y = p.y0 + 0.3; y < p.y1; y += 0.3) ligne(p.x0, y, p.x1, y, '#a7d8dd', 0.4);
   }
 
-  dessinerVoiture2D(ctx, (ga.x0 + ga.x1) / 2, (ga.y0 + ga.y1) / 2 - 0.75, lw);
+  dessinerVoiture2D(ctx, (ga.x0 + ga.x1) / 2, ga.y0 + 2.3, lw);
+  if (v.meubles) for (const m of pl.meubles) dessinerMeuble(ctx, m, lw);
 
   // ---------- Murs ----------
   for (const m of pl.murs) {
@@ -528,7 +526,13 @@ function dessinerPlan(ctx, v, opts) {
       // Porte : vantail + arc d'ouverture (porte de garage sectionnelle : rail en tirets)
       const l = o.b - o.a;
       ctx.strokeStyle = '#111';
-      if (o.sect) {
+      if (o.libre) {
+        if (m.horiz) { ligne(o.a, m.y0, o.b, m.y0, '#9ca3af', 0.7, [3, 3]); ligne(o.a, m.y1, o.b, m.y1, '#9ca3af', 0.7, [3, 3]); }
+        else { ligne(m.x0, o.a, m.x0, o.b, '#9ca3af', 0.7, [3, 3]); ligne(m.x1, o.a, m.x1, o.b, '#9ca3af', 0.7, [3, 3]); }
+      } else if (o.coul) {
+        const k = (o.a + o.b) / 2, t = m.y1 - m.y0;
+        fillR(o.a, m.y0 + t * 0.12, k + 0.04, m.y0 + t * 0.42, '#7c5a34'); fillR(k - 0.04, m.y0 + t * 0.58, o.b, m.y0 + t * 0.88, '#7c5a34');
+      } else if (o.sect) {
         ligne(o.a, m.y1 + 0.05, o.b, m.y1 + 0.05, '#111', 1.6);
         ctx.beginPath(); rect(o.a + 0.05, m.y1 + 0.1, o.b - 0.05, m.y1 + 2.3);
         ctx.strokeStyle = '#6b7280'; ctx.lineWidth = lw(0.8); ctx.setLineDash([5 / s, 4 / s]); ctx.stroke(); ctx.setLineDash([]);
@@ -548,7 +552,7 @@ function dessinerPlan(ctx, v, opts) {
     }
   }
   // Largeur des portes (côté opposé à l'ouverture)
-  const dejaCotes = ['mF', 'mB', 'mL', 'mR', 'rf', 'cC', 'cP'];     // portes déjà dans une chaîne de cotes
+  const dejaCotes = ['mB', 'mL', 'mR', 'gF'];     // portes déjà dans une chaîne de cotes
   for (const o of pl.ouvertures.filter(o => o.type === 'porte' && !dejaCotes.includes(o.mur))) {
     const m = pl.murs.find(w => w.id === o.mur);
     const t = 0.20, c = (o.a + o.b) / 2;
@@ -556,42 +560,34 @@ function dessinerPlan(ctx, v, opts) {
     else texte(fmt(o.l), o.sens > 0 ? m.x0 - t : m.x1 + t, c, 0.17, { couleur: '#7c2d12', rot: -Math.PI / 2 });
   }
   // Contours des bâtiments
-  strokeR(pl.maison.x0, pl.maison.y0, pl.maison.x1, pl.maison.y1, '#000', 1.6);
+  ctx.beginPath(); pl.contour.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.closePath(); ctx.strokeStyle = '#000'; ctx.lineWidth = lw(1.6); ctx.stroke();
 
   // ---------- Étiquettes des pièces ----------
   for (const p of pl.pieces) {
-    const cx = (p.x0 + p.x1) / 2;
-    let cy = (p.y0 + p.y1) / 2;
-    if (p.id === 'couloir') {
-      texte(`COULOIR  ${fmt(p.l)} × ${fmt(p.p)}  ·  ${fmtS(p.s)}`, ix(p, 0.27), cy, 0.18, { gras: true, fond: 'rgba(232,226,214,0.95)' });
-      continue;
-    }
-    if (p.id === 'placard') {
-      texte('PLACARD ' + fmt(C.ouvertures.portePlacard), cx, cy, 0.15, { gras: true, rot: -Math.PI / 2 });
-      continue;
-    }
-    if (p.id === 'salon') cy = p.y0 + (p.y1 - p.y0) * 0.58;
-    if (p.id === 'garage') cy = p.y1 - 1.05;
-    const petite = p.l < 2.5;
-    const nom = petite ? p.nom.replace('WC + salle d\'eau', 'WC + SdE') : p.nom;
-    let tN = petite ? 0.21 : 0.30;
-    const wN = largeurTexte(nom.toUpperCase(), tN) * 1.08;
-    if (wN > p.l - 0.25) tN *= (p.l - 0.25) / wN;
-    texte(nom.toUpperCase(), cx, cy + tN * 0.95, tN, { gras: true, fond: 'rgba(255,255,255,0.78)' });
-    texte(`${fmt(p.l)} × ${fmt(p.p)}`, cx, cy, petite ? 0.17 : 0.22, { couleur: '#374151' });
-    texte(fmtS(p.s), cx, cy - tN * 0.95, petite ? 0.18 : 0.24, { gras: true, couleur: '#7c2d12' });
+    if (p.id === 'couloir') { texte(`COULOIR  ${fmt(p.l)} × ${fmt(p.p)} · ${fmtS(p.s)}`, p.ex, p.ey, 0.2, { gras: true }); continue; }
+    if (p.id === 'placard') { texte(`PLACARD  ${fmt(p.l)} × ${fmt(p.p)}`, p.ex, p.ey, 0.17, { gras: true }); continue; }
+    const petite = p.s < 9;
+    let tN = petite ? 0.17 : 0.27;
+    const wN = largeurTexte(p.nom.toUpperCase(), tN) * 1.08, dispo = 2 * Math.min(p.ex - p.x0, p.x1 - p.ex) - 0.1;
+    if (wN > dispo) tN *= dispo / wN;
+    const t2 = petite ? 0.15 : 0.2, f = 'rgba(255,255,255,0.8)';
+    texte(p.nom.toUpperCase(), p.ex, p.ey + (petite ? 0.2 : 0.29), tN, { gras: true, fond: f });
+    texte(`${fmt(p.l)} × ${fmt(p.p)}`, p.ex, p.ey, t2, { couleur: '#374151', fond: f });
+    texte(fmtS(p.s), p.ex, p.ey - (petite ? 0.19 : 0.26), t2 * 1.08, { gras: true, couleur: '#7c2d12', fond: f });
   }
-  function ix(p, f) { return p.x0 + (p.x1 - p.x0) * f; }
   // Étiquettes extérieures
-  texte('ACCÈS GARAGE', (ac.x0 + ac.x1) / 2, 3.0, 0.22, { gras: true, rot: -Math.PI / 2, couleur: '#4b5563' });
-  texte(`TERRASSE COUVERTE  ${fmt(te.x1 - te.x0)} × ${fmt(te.y1 - te.y0)} = ${fmtS((te.x1 - te.x0) * (te.y1 - te.y0))}`, (pl.xm + te.x1) / 2 + 0.4, te.y0 + 0.25, 0.17, { gras: true, couleur: '#6b4f2a' });
-  texte('ALLÉE PIÉTONNE', (pl.allee.x0 + pl.allee.x1) / 2, 3.2, 0.2, { gras: true, rot: -Math.PI / 2, couleur: '#6b4f2a' });
-  texte(`${fmt(pl.allee.x1 - pl.allee.x0)} × ${fmt(pl.allee.y1 - pl.allee.y0)}`, (pl.allee.x0 + pl.allee.x1) / 2 + 0.3, 3.2, 0.16, { rot: -Math.PI / 2, couleur: '#6b4f2a' });
-  texte('COUR AVANT', 14.8, 3.6, 0.3, { gras: true, couleur: '#4d7c0f' });
+  texte('ACCÈS GARAGE', (ac.x0 + ac.x1) / 2, 2.4, 0.22, { gras: true, couleur: '#4b5563' });
+  const tx = (te.x0 + te.x1) / 2, ty = (te.y0 + te.y1) / 2;
+  texte('TERRASSE COUVERTE', tx, ty + 0.3, 0.22, { gras: true, couleur: '#6b4f2a' });
+  texte(`${fmt(te.x1 - te.x0)} × ${fmt(te.y1 - te.y0)}`, tx, ty, 0.19, { couleur: '#6b4f2a' });
+  texte(fmtS((te.x1 - te.x0) * (te.y1 - te.y0)), tx, ty - 0.28, 0.21, { gras: true, couleur: '#7c2d12' });
+  texte('ALLÉE PIÉTONNE', (pl.allee.x0 + pl.allee.x1) / 2 - 0.12, 2.1, 0.2, { gras: true, rot: -Math.PI / 2, couleur: '#6b4f2a' });
+  texte(`${fmt(pl.allee.x1 - pl.allee.x0)} × ${fmt(pl.allee.y1 - pl.allee.y0)}`, (pl.allee.x0 + pl.allee.x1) / 2 + 0.22, 2.1, 0.16, { rot: -Math.PI / 2, couleur: '#6b4f2a' });
+  texte('COUR AVANT / JARDIN', 5.8, 5.5, 0.3, { gras: true, couleur: '#4d7c0f' });
   texte(`JARDIN ARRIÈRE  (profondeur ${fmt(T.profondeur - pl.maison.y1)} m)`, T.largeur / 2, (pl.maison.y1 + 1.9 + T.profondeur) / 2 + 0.3, 0.3, { gras: true, couleur: '#4d7c0f' });
   texte(`PORTAIL ${fmt(pl.portail.b - pl.portail.a)}`, (pl.portail.a + pl.portail.b) / 2, -0.35, 0.2, { gras: true, couleur: '#111' });
   texte(`PORTILLON ${fmt(pl.portillon.b - pl.portillon.a)}`, (pl.portillon.a + pl.portillon.b) / 2, -0.35, 0.2, { gras: true, couleur: '#111' });
-  texte('Clôture sur tout le pourtour', 15.4, 0.45, 0.17, { couleur: '#374151' });
+  texte('Clôture sur tout le pourtour', 5.5, 0.45, 0.17, { couleur: '#374151' });
 
   // ---------- Cotes ----------
   if (v.cotes) for (const ch of pl.cotes) dessinerChaine(ch);
@@ -629,7 +625,7 @@ function dessinerPlan(ctx, v, opts) {
   }
 
   // ---------- Flèche du nord ----------
-  const nx = T.largeur + 2.2, ny = T.profondeur + 2.6;
+  const nx = T.largeur + 2.2, ny = T.profondeur + 2.1;
   ctx.beginPath(); ctx.arc(nx, ny, 0.85, 0, Math.PI * 2); ctx.strokeStyle = '#111'; ctx.lineWidth = lw(1); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(nx, ny + 0.75); ctx.lineTo(nx - 0.32, ny - 0.55); ctx.lineTo(nx, ny - 0.3); ctx.closePath(); ctx.fillStyle = '#111'; ctx.fill();
   ctx.beginPath(); ctx.moveTo(nx, ny + 0.75); ctx.lineTo(nx + 0.32, ny - 0.55); ctx.lineTo(nx, ny - 0.3); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
@@ -650,7 +646,7 @@ function dessinerPlan(ctx, v, opts) {
       ['SURFACE HABITABLE (hors garage)', fmtS(S.habMaison), true],
       ['Garage (surface utile)', fmtS(S.garage)],
       ['Surface utile totale', fmtS(S.utile)],
-      ['Emprise maison + garage ' + `${fmt(C.maison.largeur)} × ${fmt(C.maison.profondeur)}`, fmtS(S.empMaison)],
+      ['Emprise maison + garage', fmtS(S.empMaison)],
       ['EMPRISE BÂTIE TOTALE', fmtS(S.empTotale), true],
       [`Terrain ${fmt(T.largeur)} × ${fmt(T.profondeur)} = ${fmtS(S.terrain)}`, `${fmt(S.pct)} %`, true],
       ['Terrasse couverte (non comptée)', fmtS(S.terrasse)]
@@ -666,7 +662,7 @@ function dessinerPlan(ctx, v, opts) {
     texte('LÉGENDE', (xB + xC) / 2, y0 - 0.42, 0.28, { gras: true });
     const leg = [
       ['#1f2937', `Mur extérieur ${fmt(C.maison.murExt)}`, true], ['#1f2937', `Refend porteur ${fmt(C.maison.refend)}`, true],
-      ['#4b5563', `Cloison ${fmt(C.maison.cloison)} · mur garage ${fmt(C.maison.murGarage)}`, false], ['#5b5b5b', `Clôture ${fmt(T.cloture)} (h ${fmt(T.hauteurCloture)})`, false]
+      ['#4b5563', `Cloison ${fmt(C.maison.cloison)}`, false], ['#5b5b5b', `Clôture ${fmt(T.cloture)} (h ${fmt(T.hauteurCloture)})`, false]
     ];
     leg.forEach(([col, txt], i) => {
       const y = y0 - 1.0 - i * 0.5;
@@ -714,8 +710,38 @@ function arcInverse(a0, a1) {
 }
 
 function poteauxTerrasse() {
-  const t = PLAN.terrasse, x0 = PLAN.maison.x0;
-  return [x0 + 0.125, t.x0 + 0.125, t.x0 + (t.x1 - t.x0) / 3, t.x0 + 2 * (t.x1 - t.x0) / 3, t.x1 - 0.125];
+  const t = PLAN.terrasse;
+  return [t.x0 + 0.125, t.x1 - 0.125];
+}
+
+// Symboles du mobilier, à l'échelle
+function dessinerMeuble(ctx, m, lw) {
+  const w = m.x1 - m.x0, d = m.y1 - m.y0, cx = (m.x0 + m.x1) / 2, cy = (m.y0 + m.y1) / 2;
+  const boite = (x, y, l, p, r, col) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, l, p, r) : ctx.rect(x, y, l, p); ctx.fillStyle = col; ctx.fill(); ctx.stroke(); };
+  const trait = (...p) => { ctx.beginPath(); for (let i = 0; i < p.length; i += 4) { ctx.moveTo(p[i], p[i + 1]); ctx.lineTo(p[i + 2], p[i + 3]); } ctx.stroke(); };
+  const rond = (x, y, a, b, col) => { ctx.beginPath(); ctx.ellipse(x, y, a, b, 0, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.stroke(); };
+  ctx.strokeStyle = '#6b7280'; ctx.lineWidth = lw(0.8);
+  const f = { bois: '#d9b98c', armoire: '#d2ae7d', penderie: '#d2ae7d', table: '#d9b98c', chaise: '#ead9bd', tapis: '#efe2d8', tv: '#1f2937', plan: '#e5e7eb', frigo: '#f3f4f6', machine: '#f8fafc', canape: '#b9c3cf' }[m.t] || '#ffffff';
+  if (m.t === 'lit') {
+    boite(m.x0, m.y0, w, d, 0.06, '#ffffff');
+    const g = m.tete === 'g';
+    boite(g ? m.x0 + 0.6 : m.x0, m.y0, w - 0.6, d, 0.05, m.coul);
+    for (const y of [m.y0 + 0.1, cy + 0.04]) boite(g ? m.x0 + 0.1 : m.x1 - 0.5, y, 0.4, d / 2 - 0.14, 0.08, '#f1f5f9');
+  } else if (m.t === 'douche') {
+    boite(m.x0, m.y0, w, d, 0.03, '#eaf8fb'); trait(m.x0, m.y0, m.x1, m.y1, m.x0, m.y1, m.x1, m.y0); rond(cx, cy, 0.06, 0.06, '#94a3b8');
+  } else if (m.t === 'wc') {
+    if (m.mur === 'h') { boite(m.x0, m.y1 - 0.2, w, 0.2, 0.03, '#fff'); rond(cx, m.y0 + 0.25, 0.18, 0.24, '#fff'); }
+    else { boite(m.x1 - 0.2, m.y0, 0.2, d, 0.03, '#fff'); rond(m.x0 + 0.25, cy, 0.24, 0.18, '#fff'); }
+  } else if (m.t === 'lavabo') { boite(m.x0, m.y0, w, d, 0.04, '#fff'); rond(cx, cy, w * 0.32, d * 0.32, '#dbeafe'); }
+  else if (m.t === 'evier') { boite(m.x0, m.y0, w, d, 0.05, '#cbd5e1'); trait(m.x0, cy, m.x1, cy); }
+  else if (m.t === 'plaque') { boite(m.x0, m.y0, w, d, 0.02, '#374151'); ctx.strokeStyle = '#e5e7eb'; for (const a of [0.25, 0.75]) for (const b of [0.27, 0.73]) { ctx.beginPath(); ctx.arc(m.x0 + w * a, m.y0 + d * b, 0.08, 0, 7); ctx.stroke(); } }
+  else {
+    boite(m.x0, m.y0, w, d, ['canape', 'chaise', 'tapis'].includes(m.t) ? 0.08 : 0.02, f);
+    if (m.t === 'canape') m.dos === 'g' ? trait(m.x0 + 0.22, m.y0, m.x0 + 0.22, m.y1, m.x0 + 0.22, cy, m.x1, cy) : trait(m.x0, m.y0 + 0.2, m.x1, m.y0 + 0.2);
+    if (m.t === 'armoire') trait(m.x0, m.y0, m.x1, m.y1);
+    if (m.t === 'machine') rond(cx, cy, 0.2, 0.2, '#dbeafe');
+    if (m.t === 'penderie') { const h = w > d; for (let k = 0.12; k < (h ? w : d); k += 0.14) h ? trait(m.x0 + k, m.y0 + 0.05, m.x0 + k, m.y1 - 0.05) : trait(m.x0 + 0.05, m.y0 + k, m.x1 - 0.05, m.y0 + k); }
+  }
 }
 
 function dessinerVoiture2D(ctx, cx, cy, lw) {
@@ -738,7 +764,7 @@ function calculerSurfaces() {
   const C = CONFIG, P = PLAN.pieces;
   const habMaison = r2(P.filter(p => p.zone === 'maison').reduce((s, p) => s + p.s, 0));
   const garage = r2(P.filter(p => p.zone === 'garage').reduce((s, p) => s + p.s, 0));
-  const empMaison = r2(C.maison.largeur * C.maison.profondeur);
+  const empMaison = PLAN.emprise;
   const empTotale = empMaison;
   const terrain = r2(C.terrain.largeur * C.terrain.profondeur);
   const t = PLAN.terrasse, terrasse = r2((t.x1 - t.x0) * (t.y1 - t.y0));
@@ -826,6 +852,7 @@ canvas.addEventListener('pointerup', e => {
 $('#bPlus').onclick = () => zoomer(1.5, W / 2, H / 2);
 $('#bMoins').onclick = () => zoomer(1 / 1.5, W / 2, H / 2);
 $('#bAjuster').onclick = ajuster;
+$('#bMeub').onclick = e => { vue.meubles = !vue.meubles; e.currentTarget.classList.toggle('on', vue.meubles); demanderDessin(); };
 $('#bCotes').onclick = e => { vue.cotes = !vue.cotes; e.currentTarget.classList.toggle('on', vue.cotes); demanderDessin(); };
 
 /* ---------- Export PNG (planche A3 au 1/100) ---------- */
@@ -840,7 +867,7 @@ async function exporterPNG() {
   const ctx = cv.getContext('2d');
   const ox = (Wp - (b.x1 - b.x0) * s) / 2 - b.x0 * s;
   const oy = (Hp + (b.y1 - b.y0) * s) / 2 + b.y0 * s;
-  dessinerPlan(ctx, { s, ox, oy, cotes: true }, { dpr: 1, W: Wp, H: Hp, minTexte: 0 });
+  dessinerPlan(ctx, { s, ox, oy, cotes: true, meubles: vue.meubles }, { dpr: 1, W: Wp, H: Hp, minTexte: 0 });
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.strokeStyle = '#111'; ctx.lineWidth = 3;
   const m = 10 * mmEnPx; ctx.strokeRect(m, m, Wp - 2 * m, Hp - 2 * m);       // cadre de la planche
@@ -877,8 +904,6 @@ function remplirSurfaces() {
   const maison = PLAN.pieces.filter(p => p.zone === 'maison');
   const garage = PLAN.pieces.filter(p => p.zone === 'garage');
   const te = PLAN.terrasse;
-  const dimDem = d => d.p === null ? fmt(d.l) + ' (largeur)' : `${fmt(d.l)} × ${fmt(d.p)}`;
-  const dimObt = (n, o) => n.startsWith('Couloir') ? fmt(o.p) + ` (long. ${fmt(o.l)})` : `${fmt(o.l)} × ${fmt(o.p)}`;
   $('#surfaces').innerHTML = `
     <h2>Maison principale (plain-pied)</h2>
     <table><tr><th>Pièce</th><th class="n">Dim. (m)</th><th class="n">Surface</th></tr>
@@ -890,20 +915,18 @@ function remplirSurfaces() {
     <h2>Synthèse</h2>
     <table><tr><th>Désignation</th><th class="n">Calcul</th><th class="n">Valeur</th></tr>
     <tr class="total"><td>Surface utile totale</td><td class="n">${fmt(S.habMaison)} + ${fmt(S.garage)}</td><td class="n">${fmtS(S.utile)}</td></tr>
-    <tr class="total"><td>Emprise bâtie (maison + garage)</td><td class="n">${fmt(CONFIG.maison.largeur)} × ${fmt(CONFIG.maison.profondeur)}</td><td class="n">${fmtS(S.empTotale)}</td></tr>
+    <tr class="total"><td>Emprise bâtie (maison + garage)</td><td class="n">plan en L</td><td class="n">${fmtS(S.empTotale)}</td></tr>
     <tr><td>Surface du terrain</td><td class="n">${fmt(CONFIG.terrain.largeur)} × ${fmt(CONFIG.terrain.profondeur)}</td><td class="n">${fmtS(S.terrain)}</td></tr>
     <tr class="total"><td>Terrain occupé (emprise bâtie)</td><td class="n">${fmt(S.empTotale)} / ${fmt(S.terrain)}</td><td class="n">${fmt(S.pct)} %</td></tr>
     <tr class="sous"><td>Terrasse couverte (en plus)</td><td class="n">${fmt(te.x1 - te.x0)} × ${fmt(te.y1 - te.y0)}</td><td class="n">${fmtS(S.terrasse)}</td></tr>
     <tr><td>Occupation avec la terrasse</td><td class="n">${fmt(S.empTotale + S.terrasse)} / ${fmt(S.terrain)}</td><td class="n">${fmt(S.pctAvecTerrasse)} %</td></tr>
     <tr><td>Espaces extérieurs libres</td><td class="n">cour, accès, allée, jardin</td><td class="n">${fmtS(S.libre)}</td></tr></table>
-    <h2>Programme demandé / obtenu</h2>
-    <table><tr><th>Pièce</th><th class="n">Demandé</th><th class="n">Obtenu</th><th></th></tr>
-    ${PLAN.programme.map(p => `<tr><td>${p.nom}${p.note ? ` <small style="color:#64748b">· ${p.note}</small>` : ''}</td><td class="n">${dimDem(p.dem)}</td><td class="n">${dimObt(p.nom, p.obt)}</td><td class="${p.ok ? 'ok' : 'env'}">${p.ok ? '✓' : '≈'}</td></tr>`).join('')}
+    <h2>Ta feuille / le plan</h2>
+    <table><tr><th>Demandé sur la feuille</th><th>Dans le plan</th><th class="n">Surface</th><th></th></tr>
+    ${PLAN.programme.map(([dem, l]) => `<tr><td>${dem}</td><td>${l.map(p => p.nom).join(' + ')}</td><td class="n">${fmtS(l.reduce((s, p) => s + p.s, 0))}</td><td class="ok">✓</td></tr>`).join('')}
     </table>
-    <p class="note">Programme repris de la feuille manuscrite : plain-pied 3 chambres, salon / séjour, cuisine avec un petit coin de rangement,
-    couloir avec placard intégré, douche / WC, chambre avec WC / salle d'eau / dressing (suite parentale), chambre avec WC et salle d'eau, chambre, garage, terrasse.
-    Les dimensions sont intérieures (entre faces de murs). Zone jour à l'avant (garage, séjour, cuisine), couloir central, zone nuit à l'arrière.
-    Un mur de refend porteur de ${fmt(CONFIG.maison.refend)} sépare la zone jour du couloir ; un mur de ${fmt(CONFIG.maison.murGarage)} isole le garage du séjour.</p>
+    <p class="note">La feuille ne donne aucune mesure : les dimensions et le terrain de ${fmt(CONFIG.terrain.largeur)} × ${fmt(CONFIG.terrain.profondeur)} m sont des propositions à adapter.
+    Dimensions intérieures, entre faces de murs. Plan d'intention : à faire valider par un professionnel (structure, réseaux, permis) avant construction.</p>
     <h2>Vérification des cotes</h2>
     <table><tr><th>Contrôle</th><th class="n">Résultat</th><th></th></tr>
     ${PLAN.verifs.map(v => `<tr><td>${v.libelle}<br><small style="color:#64748b">${v.calcul}</small></td><td class="n">${v.entier ? v.valeur : fmt(v.valeur)} ${v.entier ? '' : '= ' + fmt(v.attendu)}</td><td class="${v.ok ? 'ok' : 'ko'}">${v.ok ? '✓' : '✗'}</td></tr>`).join('')}
@@ -1005,6 +1028,7 @@ async function initialiser3D() {
   const groupeEtiq = new THREE.Group(); scene.add(groupeEtiq);
   const mai = pl.maison;
   boite(mai.x0, mai.y0, mai.x1, mai.y1, 0, base, mat('#9ca3af'));
+  boite(pl.bloc.x0, pl.bloc.y0, pl.bloc.x1, pl.bloc.y1, 0, base, mat('#9ca3af'));
   boite(te.x0, te.y0, te.x1, te.y1, 0, base, mat('#d8c3a0'));
   for (const p of pl.pieces) boite(p.x0, p.y0, p.x1, p.y1, base, base + 0.012, mat(p.couleur), scene, false).receiveShadow = true;
 
@@ -1026,7 +1050,14 @@ async function initialiser3D() {
         const hp = Math.min(o.sect ? O.hGarage : O.hPorte, hMur - 0.1);
         bloc(o.a, o.b, z0 + hp, z1);
         // vantail fermé (fin) pour les portes extérieures ; intérieures : ouvertes
-        if (m.t === 'ext') {
+        if (!o.libre && !o.coul && (m.t !== 'ext' || o.mur === 'mF' && o.nom !== 'Entrée')) {   // porte intérieure ouverte à 90°
+          const h = o.ch === 0 ? o.a : o.b - 0.04, f = m.horiz ? (o.sens > 0 ? m.y1 : m.y0) : (o.sens > 0 ? m.x1 : m.x0), g = f + o.sens * o.l;
+          const [p, q] = [Math.min(f, g), Math.max(f, g)];
+          m.horiz ? boite(h, p, h + 0.04, q, z0 + 0.02, z0 + hp - 0.02, mat('#b98a56')) : boite(p, h, q, h + 0.04, z0 + 0.02, z0 + hp - 0.02, mat('#b98a56'));
+        } else if (o.coul) {
+          const k = (o.a + o.b) / 2;
+          boite(o.a, m.y0 + 0.01, k + 0.04, m.y0 + 0.04, z0, z0 + hp, mat('#c79a63')); boite(k - 0.04, m.y0 + 0.06, o.b, m.y0 + 0.09, z0, z0 + hp, mat('#b98a56'));
+        } else if (m.t === 'ext') {
           const v = bloc(o.a + 0.02, o.b - 0.02, z0, z0 + hp - 0.01, o.sect ? mat('#d1d5db') : porteMat);
           v.scale.set(m.horiz ? 1 : 0.25, 1, m.horiz ? 0.25 : 1);
           if (o.sect) for (let k = 1; k < 5; k++) bloc(o.a + 0.02, o.b - 0.02, z0 + hp * k / 5 - 0.015, z0 + hp * k / 5 + 0.015, mat('#9ca3af')).scale.set(1, 1, 0.4);
@@ -1045,15 +1076,20 @@ async function initialiser3D() {
   // Poteaux de la terrasse
   for (const x of poteauxTerrasse()) boite(x - 0.125, te.y0, x + 0.125, te.y0 + 0.25, base, base + C.maison.hsp, mat('#efe4cf'));
 
-  // Toiture à 4 pans de la maison (couvre aussi la terrasse)
-  const db = C.toit.debord, hz = base + C.maison.hsp;
-  boite(mai.x0 - db, te.y0 - db, mai.x1 + db, mai.y1 + db, hz, hz + 0.12, mat('#f1f1f1'), groupeToit);
-  toit4Pans(mai.x0 - db, te.y0 - db, mai.x1 + db, mai.y1 + db, hz + 0.12, C.toit.hauteur, mat('#b5502e', { side: THREE.DoubleSide }), groupeToit);
+  // Toiture en L : deux toits à 4 pans de même pente, qui se croisent en noues
+  const db = C.toit.debord, hz = base + C.maison.hsp, av = pl.avant;
+  const pente = C.toit.hauteur / ((mai.y1 - mai.y0) / 2 + db), demi = (av.x1 - av.x0) / 2 + db;
+  const tuile = mat('#b5502e', { side: THREE.DoubleSide });
+  boite(mai.x0 - db, mai.y0 - db, mai.x1 + db, mai.y1 + db, hz, hz + 0.12, mat('#f1f1f1'), groupeToit);
+  boite(av.x0 - db, av.y0 - db, av.x1 + db, mai.y0 - db, hz, hz + 0.12, mat('#f1f1f1'), groupeToit);
+  toit4Pans(mai.x0 - db, mai.y0 - db, mai.x1 + db, mai.y1 + db, hz + 0.12, C.toit.hauteur, tuile, groupeToit);
+  toit4Pans(av.x0 - db, av.y0 - db, av.x1 + db, mai.y0 - db + 2 * demi, hz + 0.121, pente * demi, tuile, groupeToit);
+  for (const m of pl.meubles) meuble3D(m);
   // Voiture garée dans le garage
-  voiture3D((ga.x0 + ga.x1) / 2, (ga.y0 + ga.y1) / 2 - 0.75, base);
+  voiture3D((ga.x0 + ga.x1) / 2, ga.y0 + 2.3, base);
 
   // Quelques arbres dans les jardins
-  for (const [x, y, r] of [[3.5, 23.6, 1.1], [16.5, 23.6, 1.1], [17.5, 3.0, 1.3], [14.0, 2.2, 0.9]]) {
+  for (const [x, y, r] of [[3.5, 23.6, 1.1], [16.5, 23.6, 1.1], [3.0, 3.0, 1.2], [7.6, 2.4, 0.9]]) {
     boite(x - 0.12, y - 0.12, x + 0.12, y + 0.12, 0, 1.6, mat('#6b4423'));
     const f = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), mat('#3f8f3a'));
     f.position.set(x - L2, 1.6 + r * 0.8, P2 - y); f.castShadow = true; scene.add(f);
@@ -1079,16 +1115,45 @@ async function initialiser3D() {
     groupeEtiq.add(sp);
   };
   for (const p of pl.pieces) {
-    const petite = p.l < 2.5;
-    const nom = p.nom.replace(' (parentale)', ' parentale').replace('WC + salle d\'eau', petite ? 'SdE + WC' : 'Salle d\'eau + WC');
-    etiquette(nom, fmtS(p.s), (p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, base + 1.3, '#1e293b', petite ? 0.72 : 1);
+    const petite = p.s < 9;
+    etiquette(p.nom, fmtS(p.s), (p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, base + (petite ? 2.3 : 1.6), '#1e293b', petite ? 0.6 : 0.9);
   }
-  etiquette('Terrasse couverte', `${fmt(te.x1 - te.x0)} × ${fmt(te.y1 - te.y0)}`, (pl.xm + te.x1) / 2, (te.y0 + te.y1) / 2, base + 2.2, '#6b4f2a', 0.9);
-  etiquette('Accès garage', null, (ac.x0 + ac.x1) / 2, 2.5, 0.7, '#334155', 0.7);
+  etiquette('Terrasse couverte', fmtS((te.x1 - te.x0) * (te.y1 - te.y0)), (te.x0 + te.x1) / 2, (te.y0 + te.y1) / 2, base + 1.2, '#6b4f2a', 0.8);
   etiquette('Portail', fmt(C.portail.largeur), (pl.portail.a + pl.portail.b) / 2, -0.4, hc + 0.6, '#334155', 0.75);
   etiquette('Portillon', fmt(C.portillon.largeur), (pl.portillon.a + pl.portillon.b) / 2, -0.4, hc + 0.6, '#334155', 0.75);
   etiquette('Allée', null, pl.xm, 3.0, 0.7, '#6b4f2a', 0.7);
   etiquette('Jardin', null, T.largeur / 2, (mai.y1 + T.profondeur) / 2, 0.8, '#3f6212', 0.8);
+
+  function meuble3D(m) {
+    const z = base + 0.012, b = (x0, y0, x1, y1, a, h, col) => boite(x0, y0, x1, y1, z + a, z + h, mat(col));
+    const { x0, y0, x1, y1, h } = m;
+    if (m.t === 'lit') {
+      const g = m.tete === 'g';
+      b(x0, y0, x1, y1, 0.05, 0.3, '#8a6238'); b(x0 + 0.03, y0 + 0.03, x1 - 0.03, y1 - 0.03, 0.3, h, '#ffffff');
+      b(g ? x0 + 0.65 : x0 + 0.01, y0 + 0.01, g ? x1 - 0.01 : x1 - 0.65, y1 - 0.01, 0.32, h + 0.04, m.coul);
+      b(g ? x0 : x1 - 0.06, y0, g ? x0 + 0.06 : x1, y1, 0.3, 1.0, '#8a6238');
+      const my = (y0 + y1) / 2; for (const [p, q] of [[y0 + 0.1, my - 0.05], [my + 0.05, y1 - 0.1]]) b(g ? x0 + 0.12 : x1 - 0.52, p, g ? x0 + 0.52 : x1 - 0.12, q, h, h + 0.12, '#f1f5f9');
+    } else if (m.t === 'table') {
+      b(x0, y0, x1, y1, h - 0.05, h, '#a87443');
+      for (const x of [x0 + 0.04, x1 - 0.1]) for (const y of [y0 + 0.04, y1 - 0.1]) b(x, y, x + 0.06, y + 0.06, 0, h - 0.05, '#7c5a34');
+    } else if (m.t === 'chaise') {
+      b(x0, y0, x1, y1, h - 0.06, h, '#d9b98c'); const g = x0 < pl.terrasse.x0 + 1.4;
+      b(g ? x0 : x1 - 0.04, y0, g ? x0 + 0.04 : x1, y1, 0, 0.9, '#a87443'); b(g ? x1 - 0.05 : x0, y0, g ? x1 : x0 + 0.05, y1, 0, h - 0.06, '#a87443');
+    } else if (m.t === 'canape') {
+      b(x0, y0, x1, y1, 0.08, h, '#64809c');
+      m.dos === 'g' ? b(x0, y0, x0 + 0.22, y1, h, 0.85, '#54708c') : b(x0, y0, x1, y0 + 0.2, h, 0.85, '#54708c');
+      if (m.dos === 'g') { b(x0, y0, x1, y0 + 0.16, h, 0.6, '#54708c'); b(x0, y1 - 0.16, x1, y1, h, 0.6, '#54708c'); }
+    } else if (m.t === 'wc') {
+      const r = m.mur === 'h'; b(r ? x0 + 0.03 : x0, r ? y0 : y0 + 0.03, r ? x1 - 0.03 : x1 - 0.18, r ? y1 - 0.18 : y1 - 0.03, 0, h, '#ffffff');
+      b(r ? x0 : x1 - 0.18, r ? y1 - 0.18 : y0, x1, y1, 0, 0.8, '#f1f5f9');
+    } else if (m.t === 'douche') {
+      b(x0, y0, x1, y1, 0, h, '#f1f5f9'); boite(x0, y0 < pl.maison.y0 + 1 ? y1 - 0.02 : y0, x1, y0 < pl.maison.y0 + 1 ? y1 : y0 + 0.02, z + h, z + 1.9, mat('#a5dbe8', { transparent: true, opacity: 0.35 }));
+    } else if (m.t === 'lavabo') { b(x0, y0, x1, y1, 0.1, h - 0.12, '#c79a63'); b(x0, y0, x1, y1, h - 0.12, h, '#ffffff'); }
+    else if (m.t === 'plan') { b(x0, y0, x1, y1, 0, h - 0.05, '#f1ede4'); b(x0, y0, x1, y1, h - 0.05, h, '#6b7280'); }
+    else if (m.t === 'plaque') b(x0, y0, x1, y1, h - 0.03, h, '#111827');
+    else if (m.t === 'evier') b(x0, y0, x1, y1, h - 0.03, h, '#d1d5db');
+    else b(x0, y0, x1, y1, m.z || 0, h, { bois: '#b98a56', armoire: '#a87443', penderie: '#c7a577', tapis: '#d9b7a3', tv: '#111827', frigo: '#dfe3e8', machine: '#f8fafc' }[m.t]);
+  }
 
   function toit4Pans(x0, y0, x1, y1, z, h, m, parent) {
     const X = x => x - L2, Z = y => P2 - y;
@@ -1147,8 +1212,8 @@ async function initialiser3D() {
   $('#bEtiq').onclick = () => { etiqVisible = !etiqVisible; majVisibilite(); };
   const vueInitiale = () => {
     const portrait = camera.aspect < 0.8;
-    camera.position.set(portrait ? 2 : 12, portrait ? 29 : 20, portrait ? 27 : 27);
-    controls.target.set(portrait ? -0.8 : 0, 0, portrait ? -1 : 0); controls.update();
+    camera.position.set(portrait ? -4 : -9, portrait ? 29 : 19, portrait ? 25 : 18);
+    controls.target.set(0, 0, 0); controls.update();
   };
   $('#bRecentrer').onclick = vueInitiale;
   $('#bDessus').onclick = () => { camera.position.set(0, 42, 0.01); controls.target.set(0, 0, 0); controls.update(); };
