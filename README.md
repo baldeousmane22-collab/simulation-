@@ -172,6 +172,19 @@ Toutes les dimensions sont dans l'objet `CONFIG` de `plan-maison-garage/index.ht
 
 ---
 
+# Plan maison 3 chambres avec garage — V2 (plan en L)
+
+Même feuille manuscrite, autre conception : séjour et salon traversants, cuisine reliée au garage par le coin
+de rangement, couloir court (8,40 m) avec placard intégré, une fenêtre dans chaque pièce d'eau, terrasse abritée
+entre la maison et le garage, mobilier à l'échelle en 2D et 3D. 135,89 m² habitables + garage 20,16 m².
+
+- **Lien web** : https://baldeousmane22-collab.github.io/simulation-/plan-maison-garage-v2/
+- **APK Android** : https://github.com/baldeousmane22-collab/simulation-/releases/download/plan-maison-garage-v2/PlanMaisonGarageV2.apk
+
+Dimensions dans l'objet `CONFIG` de `plan-maison-garage-v2/index.html` ; projet Android dans `plan-maison-garage-v2/apk/`.
+
+---
+
 # Accouplements 3D (types et défauts d'alignement)
 
 - **Lien web** : https://baldeousmane22-collab.github.io/simulation-/accouplements/
