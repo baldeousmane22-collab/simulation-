@@ -5,13 +5,15 @@ on:
     branches: ['claude/charming-fermi-2hlhqx']
     paths: ['.github/workflows/essai-apk-plan-v2.yml']
 permissions:
-  contents: read
+  contents: write
 jobs:
   essai:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - uses: actions/checkout@v4
       - run: |
+          which convert || (sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick)
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           curl -sSfL -o app.apk https://github.com/baldeousmane22-collab/simulation-/releases/download/plan-maison-garage-v2/PlanMaisonGarageV2.apk
@@ -41,8 +43,10 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: bash essai.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: captures
-          path: captures/
+      - if: always()
+        run: |
+          rm -f app.apk essai.sh captures/logcat.txt
+          for f in captures/*.png; do convert "$f" -resize 540x -quality 80 "${f%.png}.jpg" && rm "$f"; done
+          mkdir -p essai-captures && mv captures/* essai-captures/
+          git config user.name github-actions && git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add essai-captures && git commit -qm "Captures de l'essai APK plan V2" && git push origin HEAD:${{ github.ref_name }}
