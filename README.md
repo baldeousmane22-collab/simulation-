@@ -160,7 +160,8 @@ embarqué pour fonctionner hors connexion) et l'APK est construit par le workflo
 Plan dessiné d'après la feuille manuscrite : salon / séjour, cuisine avec petit coin de rangement,
 couloir avec placard intégré, douche / WC, chambre parentale avec WC + salle d'eau + dressing,
 chambre avec WC + salle d'eau, troisième chambre, garage et terrasse couverte.
-Maison 15,60 × 12,10 m sur terrain 20 × 26 m ; 149,10 m² habitables + garage 19,80 m².
+Maison en L sur terrain 20 × 26 m ; 135,89 m² habitables + garage 20,16 m² (conception V2 ; l'ancien plan
+rectangulaire de 149,10 m² reste dans l'historique, commit `d5de519`).
 
 - **Lien web** : https://baldeousmane22-collab.github.io/simulation-/plan-maison-garage/
 - **APK Android** : https://github.com/baldeousmane22-collab/simulation-/releases/download/plan-maison-garage/PlanMaisonGarage.apk
