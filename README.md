@@ -488,6 +488,16 @@ Moteur, accouplement, ventilateur, carter à ailettes (inférieur / supérieur),
 Vues **Fermé / Ouvert / Transparent / Éclatée**, sens de rotation de chaque arbre, vitesses, couples, pertes, température d'huile,
 pannes provoquées (ventilateur, ailettes encrassées, niveau bas, surcharge), onglets **Pièces** (17 repères), **Plaque**, **Cours**, **Pannes**, **Quiz**.
 
+# Réducteur SEW-Eurodrive X3KS230 — V3 style CAO
+
+- **Lien web** : https://baldeousmane22-collab.github.io/simulation-/reducteur-sew-x3ks-v3/
+- **APK Android** : https://github.com/baldeousmane22-collab/simulation-/releases/download/reducteur-sew-x3ks-v3/ReducteurSEWX3KS-V3.apk
+- Dossier séparé : `reducteur-sew-x3ks-v3/` (V1 et V2 conservées) ; sources dans `src/` (`bash src/build.sh`), projet Android dans `apk/`.
+
+Rendu type logiciel de CAO : studio clair, peinture vernie, arêtes vives, ombrage de contact ; décor atelier au choix. Vue **En coupe** à plan réglable,
+moteur à l'échelle réelle, demi-alésages au plan de joint, roulements à rouleaux, denture conique spirale, roues percées, bac de 300 L.
+Démontage pièce par pièce dans l'ordre réel, au palan, avec dépose au sol. Son en option. Nombres de dents choisis pour la formation (absents de la plaque).
+
 # Réducteur SEW-Eurodrive X3KS230 — V2 réaliste (nouvelle plaque 2026)
 
 - **Lien web** : https://baldeousmane22-collab.github.io/simulation-/reducteur-sew-x3ks-v2/
