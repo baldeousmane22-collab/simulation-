@@ -46,7 +46,7 @@ const soleil = new T.DirectionalLight(0xffffff, 1.7);
 soleil.position.set(16, 46, 30); soleil.castShadow = true;
 soleil.shadow.mapSize.set(2048, 2048);
 Object.assign(soleil.shadow.camera, { left: -42, right: 42, top: 36, bottom: -36, near: 1, far: 150 });
-soleil.shadow.bias = -0.0006; soleil.shadow.normalBias = 0.05;
+soleil.shadow.bias = -0.0006; soleil.shadow.normalBias = 0.14;
 soleil.target.position.set(-1, -3, 2);
 scene.add(soleil, soleil.target);
 // lumière d'appoint (côté opposé, froide) et contre-jour (liseré sur les arêtes)
@@ -156,21 +156,24 @@ const XG = -3.25, XD = 19.4, XS = 6.6, ZAV = 4.15, ZAR = -2.85, YB = -7.0, YA = 
 const Y_HUILE = -4.9, Y_MIN = -5.55;            // niveau MAX (repère) et MIN du voyant
 
 // ---------- géométrie des engrenages ----------
-// Contour d'une denture : liste [angle, h] (h = hauteur par rapport au cercle primitif, en modules)
-function contour(z) {
-  const p = TAU / z, pts = [];
-  const prof = [[-0.36, -1.25], [-0.31, -0.85], [-0.275, -0.4], [-0.25, 0], [-0.215, 0.45], [-0.17, 0.85], [-0.13, 1]];
+// Contour d'une denture en développante de cercle (angle de pression 20°, petit jeu de fonctionnement).
+// Renvoie [angle, h] (h = hauteur par rapport au cercle primitif, en modules). x = déport ; zv = nombre de dents équivalent (roue conique : z / cos δ).
+function contour(z, x = 0, zv = z, jeu = 0.008, tete = 1) {
+  const p = TAU / z, rp = zv / 2, rb = rp * Math.cos(Math.PI / 9), inv = u => Math.tan(u) - u, pts = [], N = 8;
+  const demi = r => { const e = Math.PI / (2 * zv) + 2 * x * Math.tan(Math.PI / 9) / zv + inv(Math.PI / 9) - inv(Math.acos(Math.min(1, rb / Math.max(r, rb)))); return e * zv / z - jeu * p; };
+  const prof = [];
+  for (let i = 0; i <= N; i++) { const h = -1.25 + x + (1.25 + tete) * i / N; prof.push([-Math.max(0.03 * p, demi(rp + h)) - (i === 0 ? 0.025 * p : 0), h]); }   // léger congé en pied
   for (let k = 0; k < z; k++) {
     const c = k * p;
-    prof.forEach(([a, h]) => pts.push([c + a * p, h]));
-    for (let j = prof.length - 1; j >= 0; j--) pts.push([c - prof[j][0] * p, prof[j][1]]);
-    pts.push([c + 0.5 * p, -1.25]);
+    prof.forEach(([a, h]) => pts.push([c + a, h]));
+    for (let j = N; j >= 0; j--) pts.push([c - prof[j][0], prof[j][1]]);
+    pts.push([c + 0.5 * p, -1.25 + x]);
   }
   return pts;
 }
 // Construit une roue dentée. map(θ, r, t) -> [x, y, z] ; t ∈ [0,1] le long de la largeur.
-function roueGeo(z, m, rp, rIn, map, nT) {
-  const pts = contour(z).map(([a, h]) => [a, rp + h * m]);
+function roueGeo(z, m, rp, rIn, map, nT, x, zv, jeu, tete) {
+  const pts = contour(z, x, zv, jeu, tete).map(([a, h]) => [a, rp + h * m]);
   const nIn = Math.max(24, Math.min(96, z * 2)), trou = [];
   for (let i = 0; i < nIn; i++) trou.push([-i / nIn * TAU, rIn]);
   const pos = [];
@@ -191,26 +194,27 @@ function roueGeo(z, m, rp, rIn, map, nT) {
   const h2 = trou.map(([a, r]) => new T.Vector2(r * Math.cos(a), r * Math.sin(a)));
   const faces = T.ShapeUtils.triangulateShape(v2, [h2]);
   const tous = pts.concat(trou);
-  for (const t of [0, 1]) faces.forEach(f => tri(...f.map(i => map(tous[i][0], tous[i][1], t, i >= pts.length))));
+  for (const t of [0, 1]) faces.forEach(f => tri(...(t ? f : [f[2], f[1], f[0]]).map(i => map(tous[i][0], tous[i][1], t, i >= pts.length))));   // face t = 0 retournée : normales vers l'extérieur
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   g.computeVertexNormals();
   return g;
 }
 // roue cylindrique hélicoïdale : largeur b, angle d'hélice beta (signé), centrée sur z = 0
-function cylindrique(z, m, b, beta, rIn) {
+function cylindrique(z, m, b, beta, rIn, x) {
   const rp = m * z / 2, tw = b * Math.tan(beta) / rp;
-  return roueGeo(z, m, rp, rIn, (a, r, t) => { const aa = a + tw * (t - 0.5); return [r * Math.cos(aa), r * Math.sin(aa), b * (t - 0.5)]; }, 5);
+  return roueGeo(z, m, rp, rIn, (a, r, t) => { const aa = a + tw * (t - 0.5); return [r * Math.cos(aa), r * Math.sin(aa), b * (t - 0.5)]; }, 5, x);
 }
+const JEU_C = 0.03, TETE_C = 0.85;      // couple conique : jeu et saillie de tête (dents tronquées, comme sur un couple spiral réel)
 // roue conique à denture spirale : grande extrémité (cercle primitif rp) en z = 0, sommet du cône en z = +aAx ; b = largeur ; tw = vrille de la denture
-function conique(z, m, aAx, b, rIn, tw) {
+function conique(z, m, aAx, b, rIn, tw, x) {
   const rp = m * z / 2, L = Math.hypot(rp, aAx), k0 = 1 - b / L;
   return roueGeo(z, m, rp, rIn, (a, r, t, trou) => {
     const k = 1 - (1 - k0) * t, aa = trou ? a : a + tw * t, c = Math.cos(aa), s = Math.sin(aa);
     if (trou) return [rIn * c, rIn * s, aAx + k * (-aAx - 1.25 * m * rp / L)];
     const h = r - rp;
     return [k * (rp * c + h * aAx / L * c), k * (rp * s + h * aAx / L * s), aAx + k * (-aAx + h * rp / L)];
-  }, 7);
+  }, 7, x, z * L / aAx, JEU_C, TETE_C);                                      // cos δ = aAx / L
 }
 
 // ---------- outils de construction ----------
@@ -287,7 +291,7 @@ const RB1 = 1.1, VRILLE = 0.62;                           // alésage de la cart
 const gA1 = piece('arbre1', racine, [-5, 0, 0], [-2.0, 1.4, ZA], { pos: [0, 0, ZA], ch: [[-4.2, 0, 0], [-4.2, 0, 17], [-5, -10.75, 17]] });
 const spin1 = cadreX(gA1);
 {
-  maille(spin1, conique(z1, MB, R2, 0.7, 0.42, VRILLE), M('arbre1', 'rectif'), 0, 0, -R2);
+  maille(spin1, conique(z1, MB, R2, 0.7, 0.42, VRILLE, 0.35), M('arbre1', 'rectif'), 0, 0, -R2);
   maille(spin1, cylZ(0.5, 3.1), M('arbre1', 'acier'), 0, 0, -R2 - 1.4);
   maille(spin1, cylZ(0.72, 0.3), M('arbre1', 'acier'), 0, 0, -R2 - 0.2);
   maille(spin1, cylZ(0.42, 2.1), M('arbre1', 'acier'), 0, 0, -5.6);
@@ -370,17 +374,17 @@ function arbreZ(id, x, ex, ancre, ch) { const g = piece(id, racine, ex, ancre, {
 const [gA2, spin2] = arbreZ('arbre2', X2, [-2.5, 8.5, 0], [0, 2.6, 1.8], [[0, 11, 0], [-4.5, 11, 20], [-4.5, YSOL + 2.75, 20]]);
 {
   const md = M('arbre2', 'denture'), ma = M('arbre2', 'acier'), mb = M('arbre2', 'brut');
-  maille(spin2, conique(z2, MB, R1, 0.7, 1.45, -VRILLE * z1 / z2), md, 0, 0, ZA - R1).rotation.z = Math.PI + Math.PI / z2;
-  maille(spin2, anneauZ(1.85, 0.5, 0.3, 0.04), mb, 0, 0, ZA - R1 - 0.12); vis(spin2, M('arbre2', 'sombre'), 10, 1.3, 0.09, 0, 0, ZA - R1 + 0.08, 'z', 0.12);
+  maille(spin2, conique(z2, MB, R1, 0.7, 1.45, -VRILLE * z1 / z2, -0.35), md, 0, 0, ZA - R1).rotation.z = Math.PI + Math.PI / z2;
+  maille(spin2, anneauZ(1.62, 0.5, 0.3, 0.04), mb, 0, 0, ZA - R1 - 0.12); vis(spin2, M('arbre2', 'sombre'), 10, 1.3, 0.09, 0, 0, ZA - R1 + 0.08, 'z', 0.12);
   maille(spin2, cylZ(0.95, 0.5, 40), mb, 0, 0, ZA - R1 - 0.42);
-  maille(spin2, cylindrique(z3, M2, 1.1, 0.21, 0.3), md, 0, 0, 0.55);
+  maille(spin2, cylindrique(z3, M2, 1.1, 0.21, 0.3, 0.2), md, 0, 0, 0.55);
   maille(spin2, cylZ(0.55, 8.1), ma, 0, 0, 0.65); maille(spin2, cylZ(0.68, 1.1), ma, 0, 0, -2.0); maille(spin2, cylZ(0.68, 1.3), ma, 0, 0, 3.2);
   ZP.forEach(z => roulement(spin2, 2, z, 0.55, RB[2], LP));
 }
 const [gA3, spin3] = arbreZ('arbre3', X3, [0, 8.5, 0], [0, 3.5, 0.55], [[0, 12, 0], [-1.9, 12, 20], [-1.9, YSOL + 3.7, 20]]);
 {
   const md = M('arbre3', 'denture'), ma = M('arbre3', 'acier'), mb = M('arbre3', 'brut');
-  maille(spin3, cylindrique(z4, M2, 1.0, -0.21, 2.65), md, 0, 0, 0.55).rotation.z = Math.PI + Math.PI / z4;
+  maille(spin3, cylindrique(z4, M2, 1.0, -0.21, 2.65, -0.2), md, 0, 0, 0.55).rotation.z = Math.PI + Math.PI / z4;
   maille(spin3, anneauZ(2.68, 0.65, 0.36, 0.03, [[0.44, 1.85, 6]]), mb, 0, 0, 0.55);         // voile réellement percé
   maille(spin3, cylZ(1.1, 1.0), mb, 0, 0, 0.55);
   maille(spin3, cylindrique(z5, M3, 1.6, -0.2, 0.3), md, 0, 0, -1.15);
@@ -836,7 +840,7 @@ function toucher(x, y) {
     const mat = h.object.material;
     if (etat.vue === 'transparent' && matsCarter.includes(mat)) continue;
     if (mat === matHuile && etat.vue === 'normale') continue;
-    if (etat.vue === 'coupe' && matsCoupe.has(mat) && h.point.z > planCoupe.constant) continue;
+    if (U.uCoupe.value && matsCoupe.has(mat) && h.point.z > planCoupe.constant) continue;
     let o = h.object; while (o && !o.userData.id) o = o.parent;
     if (o && o.userData.id !== 'chassis') { choisir(o.userData.id); return; }
   }
@@ -850,7 +854,7 @@ function choisir(id, depuisListe) {
   const f = $('#fiche');
   if (!id) { f.style.display = 'none'; return; }
   if (depuisListe && INTERNES.includes(id) && etat.vue === 'normale') majVue('ouvert');
-  if (id === 'ventilateur') cadrer('vent');
+  if (id === 'ventilateur' && !demonte()) cadrer('vent');
   (matsPiece[id] || []).forEach(m => m.emissive && m.emissive.setHex(0x6a4200));
   const p = PIECES.find(q => q.id === id);
   const dem = DEMONTABLES.includes(id) ? `<br><button class="btn" id="bDemP" style="margin-top:6px;min-height:38px">${(etat.demCible[id] || 0) > 0.5 ? '⇦ Remonter cette pièce' : '⇨ Démonter cette pièce'}</button>` : '';
@@ -899,17 +903,17 @@ const etat = {
 };
 const DEMONTABLES = ['moteur', 'accEntree', 'ventilateur', 'arbre1', 'arbre2', 'arbre3', 'arbre4', 'accSortie', 'carterSup', 'visite', 'couvercles', 'niveau', 'vidange', 'plaque'];
 const niveauRel = () => etat.huile * (etat.niveauOK ? 1 : 0.64);   // 1 = au repère MAX
-const demonte = () => DEMONTABLES.some(id => (etat.demCible[id] || 0) > 0) || etat.huileCible < 1;
+const demonte = () => DEMONTABLES.some(id => (etat.demCible[id] || 0) > 0 || (etat.dem[id] || 0) > 0) || etat.huileCible < 1 || etat.huile < 0.99;
 const vitesses = () => { const n1 = etat.n1, n2 = n1 * z1 / z2, n3 = n2 * z3 / z4; return [n1, n2, n3, n3 * z5 / z6]; };
 function puissance() { return etat.n1 > 1 ? etat.charge * P_NOM * Math.min(1, etat.n1 / N_NOM) : 0; }
 function pertes() {
   if (etat.n1 < 1) return 0;
   const f = etat.n1 / N_NOM;
-  return puissance() * (1 - ETA) * (etat.niveauOK ? 1 : 1.35) + 3.5 * f;          // pertes dentures + barbotage
+  return (puissance() * (1 - ETA - 3.5 / P_NOM) * (etat.niveauOK ? 1 : 1.35) + 3.5 * f);          // pertes dentures + barbotage (3,5 kW) = 17,5 kW à 472 kW, soit η = 0,963
 }
 function simuler(dt) {
   const cible = etat.marche ? N_SYN - (N_SYN - N_NOM) * Math.min(2, etat.charge) : 0;
-  const tau = etat.marche ? 1.6 + etat.charge * 1.2 : 4.5;
+  const tau = etat.marche ? 1.6 + etat.charge * 1.2 : demonte() ? 0.6 : 4.5;                         // démontage demandé : arrêt accéléré
   etat.n1 += (cible - etat.n1) * (1 - Math.exp(-dt / tau));
   if (!etat.marche && etat.n1 < 2) etat.n1 = 0;
   // thermique (temps accéléré)
@@ -924,9 +928,10 @@ const ORDRE = ['vidange', 'plaque', 'niveau', 'moteur', 'accSortie', 'accEntree'
 function bouger(dt) {
   const v = id => etat.dem[id] || 0, c = id => etat.demCible[id] || 0;
   const rentre = ORDRE.filter(id => v(id) > c(id)).reverse(), sort = ORDRE.filter(id => v(id) < c(id)), file = [...rentre, ...sort];
-  if (!dt) return;
+  if (!dt || etat.n1 > 5) return;                                  // on ne touche à rien tant que les arbres tournent
   const pas = dt / 2.6 * (1 + 0.3 * (file.length - 1));
   for (const id of file) {
+    if (id === 'carterSup' && c(id) > v(id) && etat.huile > 0.02) break;   // vidange terminée avant d'ouvrir
     const r = v(id) > c(id); etat.dem[id] = r ? Math.max(c(id), v(id) - pas) : Math.min(c(id), v(id) + pas);
     if (etat.dem[id] !== c(id)) break;
   }
@@ -960,14 +965,15 @@ function appliquer(dtR) {
   montrerPalan();
   // niveau d'huile (vidange / remplissage), débit visible au bouchon de vidange
   const vit = 0.09;   // fraction du volume par seconde (temps accéléré)
-  if (dtR) etat.huile += Math.max(-vit * dtR, Math.min(vit * dtR, etat.huileCible - etat.huile));
+  const dv = etat.dem.vidange || 0, ferme = !dv && !etat.dem.carterSup && !etat.dem.visite && !etat.dem.couvercles;      // on ne vidange que bouchon ôté, on ne remplit que carter fermé
+  if (dtR && (etat.huileCible > etat.huile ? ferme : dv > 0.5)) etat.huile += Math.max(-vit * dtR, Math.min(vit * dtR, etat.huileCible - etat.huile));
   const hn = Math.max(0.002, niveauRel()), yN = YB + EP + (Y_HUILE - YB - EP) * hn;
   bain.scale.y = hn; bain.position.y = (YB + EP + yN) / 2;
   const yV = Math.max(-6.049, yN);                                  // le voyant montre le même niveau que le bain
   nivVoyant.scale.y = (yV + 6.05) / (Y_HUILE + 6.05); nivVoyant.position.y = (yV - 6.05) / 2; nivVoyant.visible = yN > -6.04;
   jet.visible = etat.huileCible < etat.huile - 0.002 && (etat.dem.vidange || 0) > 0.5;
-  jetRemp.visible = etat.huileCible > etat.huile + 0.002;
-  bac.visible = etat.huileCible < 1 || etat.huile < 0.999;
+  jetRemp.visible = ferme && etat.huileCible > etat.huile + 0.002;
+  bac.visible = etat.huileCible < 1;                                 // le plein se fait avec de l'huile neuve : le bac d'huile usée est parti
   surfBac.visible = etat.huile < 0.99; surfBac.position.y = YSOL + 0.12 + 3.9 * (1 - etat.huile);      // 229 L dans un bac de 1,0 × 0,6 m = 38 cm
   palesCassables.forEach(p => { p.visible = etat.ventOK; });
   U.uPous.value += ((etat.propre ? (etat.atelier ? 0.22 : 0) : 1) - U.uPous.value) * (dtR ? Math.min(1, dtR * 2) : 0);      // poussière de bauxite
@@ -977,9 +983,9 @@ function appliquer(dtR) {
     matsCarter.forEach(m => { m.transparent = tr ? true : m.userData.tr; m.opacity = tr ? 0.09 : m.userData.op; m.depthWrite = !tr; m.needsUpdate = true; });
     matAreteCarter.opacity = tr ? 0.16 : 0.6;
   }
-  const cp = etat.vue === 'coupe' ? 1 : 0;
+  const cp = etat.vue === 'coupe' && !demonte() ? 1 : 0;            // pièces au sol : pas de plan de coupe
   if (cp !== U.uCoupe.value) { U.uCoupe.value = cp; matsCoupe.forEach(m => { m.clippingPlanes = cp ? [planCoupe] : null; m.clipShadows = !!cp; m.needsUpdate = true; }); }
-  gSup.visible = gVis.visible = !(etat.vue === 'ouvert');
+  gSup.visible = gVis.visible = etat.vue !== 'ouvert' || demonte();
   gHuile.visible = etat.vue !== 'normale' || demonte() || etat.huile < 1;
   bain.visible = etat.ecl < 0.05;
   // flèches de sens
@@ -1044,13 +1050,13 @@ function afficher() {
   $('#n1').textContent = fmt(n1) + ' tr/min'; $('#n2').textContent = fmt(n2) + ' tr/min';
   $('#n3').textContent = fmt(n3) + ' tr/min'; $('#n4').textContent = fmt(n4, 1) + ' tr/min';
   $('#mP').textContent = fmt(P) + ' kW';
-  const C1 = n1 > 1 ? 9550 * P / n1 : 0, C2 = C1 * I_TOT * ETA;
+  const C1 = n1 > 1 ? 9550 * P / n1 : 0, C2 = n1 > 1 ? 9550 * Math.max(0, P - pe) / n4 : 0;
   $('#mC1').textContent = fmt(C1) + ' N·m'; $('#mC2').textContent = fmt(C2) + ' N·m';
   const nv = niveauRel(), yN = YB + EP + (Y_HUILE - YB - EP) * nv;
   $('#mN').textContent = (etat.n1 > 1 ? '(en marche : lire à l\'arrêt) ' : '') + (nv > 0.995 ? 'au repère MAX ✔' : yN >= Y_MIN ? 'entre MIN et MAX' : nv < 0.01 ? 'vide' : 'sous le MIN ✖');
   $('#mN').style.color = nv > 0.995 ? 'var(--ok)' : yN >= Y_MIN ? 'var(--acc)' : 'var(--ko)';
   $('#mV').textContent = fmt(229 * nv) + ' L sur 229 L';
-  $('#dLit').innerHTML = `Huile dans le réducteur : <b>${fmt(229 * etat.huile)} L</b> sur <b>229 L</b> (capacité plaque, CLP HC 320)` + (etat.huile < 0.999 ? ` · dans le bac : ${fmt(229 * (1 - etat.huile))} L` : '');
+  $('#dLit').innerHTML = `Huile dans le réducteur : <b>${fmt(229 * etat.huile)} L</b> sur <b>229 L</b> (capacité plaque, CLP HC 320)` + (etat.huileCible < 1 && etat.huile < 0.999 ? ` · dans le bac : ${fmt(229 * (1 - etat.huile))} L` : '');
   $('#mPe').textContent = fmt(pe, 1) + ' kW'; $('#mT').textContent = fmt(etat.temp) + ' °C';
   const u = P / (P_NOM * FS);
   $('#mU').textContent = fmt(u * 100) + ' %';
@@ -1066,7 +1072,7 @@ function afficher() {
     else if (etat.temp > 100) { t = 'Huile à ' + fmt(etat.temp) + ' °C : arrêter et chercher la cause (ventilateur, ailettes, niveau, surcharge).'; c = 'msg a'; }
     else if (etat.temp > 90) { t = 'Température élevée : l\'huile vieillit vite au-dessus de 90 °C. Vérifier le refroidissement.'; c = 'msg w'; }
     else if (u > 0.85) { t = 'Charge proche de la capacité du réducteur (Fs = 2,03) : risque pour les dentures et les roulements.'; c = 'msg w'; }
-    else if (etat.charge > 1.02) { t = 'Surcharge par rapport à la puissance prévue (472 kW). Le réducteur l\'accepte grâce au facteur de service, mais il s\'use plus vite.'; c = 'msg w'; }
+    else if (etat.charge > 1.02) { t = 'Surcharge par rapport à la puissance prévue (472 kW). Le réducteur l\'accepte grâce au facteur de service, mais il s\'use plus vite (sur le terrain, le relais thermique du moteur déclencherait).'; c = 'msg w'; }
     else if (!etat.niveauOK) { t = 'Niveau d\'huile bas : les roues barbotent moins, les dentures et roulements sont mal lubrifiés → échauffement et usure.'; c = 'msg w'; }
     else t = 'Fonctionnement normal : ' + fmt(n1) + ' tr/min à l\'entrée, ' + fmt(n4, 1) + ' tr/min à la sortie (÷ ' + fmt(I_TOT, 2) + '). Le couple est multiplié par ≈ ' + fmt(I_TOT * ETA, 1) + '.';
     m.textContent = t; m.className = c;
@@ -1146,14 +1152,15 @@ function basculerPiece(id) {
   if (v && (id === 'carterSup' || ARBRES_INT.includes(id)) && etat.huile > 0.05) {
     etat.demCible.vidange = 1; etat.huileCible = 0;           // on vidange avant d'ouvrir
   }
-  etat.marche = false; etat.demCible[id] = v;
+  etat.marche = etat.pause = false; etat.demCible[id] = v;
   if (id === 'vidange') etat.huileCible = v ? 0 : etat.huileCible;
-  if (v && etat.vue === 'eclatee') majVue('normale');
+  if (v && ['eclatee', 'coupe'].includes(etat.vue)) majVue('normale');
+  if (v) cadrer(id === 'vidange' ? 'vidange' : 'atelier');          // on voit où la pièce est posée
 }
 function allerEtape(k) {
   k = Math.max(0, Math.min(DEMONTAGE.length - 1, k)); etat.etape = k;
   const E = DEMONTAGE[k];
-  if (k > 0) etat.marche = false;
+  if (k > 0) etat.marche = false; etat.pause = false;
   DEMONTABLES.forEach(id => { etat.demCible[id] = E.dem.includes(id) ? 1 : 0; });
   etat.huileCible = E.huile;
   majVue(E.vue === 'eclatee' ? 'normale' : E.vue); if (E.vue === 'eclatee') cadrer('atelier'); if (E.cam) cadrer(E.cam);
@@ -1209,7 +1216,7 @@ function boucle(t) {
   requestAnimationFrame(boucle);
 }
 afficher(); requestAnimationFrame(boucle);
-window.__etat = etat;
+window.__etat = etat; window.__groupes = groupes; window.__T = { Vector3: T.Vector3, Box3: T.Box3 };
 window.__pique = (x, y) => { toucher(x, y); return choisie; };
 window.__avance = n => { for (let i = 0; i < n; i++) { pas(0.05); majCam(0.05); } afficher(); };
 window.__vue = majVue;
